@@ -20,8 +20,6 @@ serde_with = "3.8.1"
 chrono = { version = "0.4.24", features = ["serde"] }
 jsonwebtoken = "9.3.0"
 base64 = "0.22.1"
-log = "0.4.21"
-bytes = "1.6.0"
 derive_builder = "0.20.0"
 serde_qs = "0.13.0"
 

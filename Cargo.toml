@@ -1,9 +1,9 @@
 [package]
 name = "paypal-rs"
-version = "0.4.0"
+version = "0.5.0"
 authors = ["Edgar <git@edgarluque.com>"]
 description = "Async, strongly typed client for the PayPal REST API: orders, payments, subscriptions, payouts, webhooks and invoices."
-exclude = ["tests/resources/paypal_spec_*.json", "tests/spec_tests.rs", "tests/payments_tests.rs", "scripts", ".github", "assets"]
+exclude = ["tests/resources/paypal_spec_*.json", "tests/resources/uncovered_fields.txt", "tests/spec_tests.rs", "tests/payments_tests.rs", "scripts", ".github", "assets"]
 repository = "https://github.com/edg-l/paypal-rs/"
 license = "MIT OR Apache-2.0"
 keywords = ["paypal", "payments", "checkout", "invoice", "api-client"]

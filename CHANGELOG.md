@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+
+- `RecipientInfo::from_email`, and the address of an `InvoicerInfo`.
+
+### Changed
+
+- `business_name` of `BillingInfo` and `ContactInformation` is an `Option`, as PayPal leaves it out.
+- The amount of an invoice `Discount` is a `Money`.
+
+### Fixed
+
+- Deleting, reminding of and cancelling an invoice returned an error although they had succeeded, because PayPal sends
+  a response body that it does not document.
+- The recipients of an invoice were not sent. `InvoicePayload::primary_recipients` replaces the misnamed
+  `primary_recipient`.
+- Invoices for a recipient without a business name could not be read.
+
 ## 0.4.0
 
 ### Added

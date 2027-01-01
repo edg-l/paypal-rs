@@ -163,3 +163,17 @@ async fn gateway_page_is_kept_in_the_error() {
     assert!(matches!(result, Err(ResponseError::UnexpectedResponse { status, body })
         if status == 502 && body.contains("Bad Gateway")));
 }
+
+/// PayPal documents this call as one without a response body, and sends one.
+#[tokio::test]
+async fn cancel_accepts_an_undocumented_body() -> color_eyre::Result<()> {
+    let (server, client) = common::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v2/invoicing/invoices/INV2-TEST/cancel"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "INV2-TEST" })))
+        .mount(&server)
+        .await;
+
+    client.execute(&CancelInvoice::new("INV2-TEST")).await?;
+    Ok(())
+}

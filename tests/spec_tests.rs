@@ -2,7 +2,7 @@
 //!
 //! `scripts/spec_samples.py` makes the samples from <https://github.com/paypal/paypal-rest-api-specifications>.
 
-use paypal_rs::{orders::*, payments::*, payouts::*, subscriptions::*, vault::*, webhooks::*};
+use paypal_rs::{invoices, orders::*, payments::*, payouts::*, subscriptions::*, vault::*, webhooks::*};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 
@@ -55,6 +55,13 @@ fn types_match_the_spec() {
             "PaymentSource" => round_trip::<PaymentSource>,
             "PaymentSourceResponse" => round_trip::<PaymentSourceResponse>,
             "Order" => round_trip::<Order>,
+            "invoices::InvoicePayload" => round_trip::<invoices::InvoicePayload>,
+            "invoices::Invoice" => round_trip::<invoices::Invoice>,
+            "invoices::InvoiceList" => round_trip::<invoices::InvoiceList>,
+            "invoices::PaymentDetail" => round_trip::<invoices::PaymentDetail>,
+            "invoices::RefundDetail" => round_trip::<invoices::RefundDetail>,
+            "invoices::CancelReason" => round_trip::<invoices::CancelReason>,
+            "invoices::SendInvoicePayload" => round_trip::<invoices::SendInvoicePayload>,
             "CapturePayload" => round_trip::<CapturePayload>,
             "RefundPayload" => round_trip::<RefundPayload>,
             "Authorization" => round_trip::<Authorization>,
@@ -109,6 +116,21 @@ fn types_match_the_spec() {
     wrong.dedup();
     missing.sort();
     missing.dedup();
-    println!("fields of the specs that the crate lacks:\n{}", missing.join("\n"));
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+
+    // A misspelled optional field shows up here only, because reading ignores what it does not know.
+    let missing = missing.join("\n") + "\n";
+    if std::env::var_os("UPDATE_UNCOVERED").is_some() {
+        std::fs::write("tests/resources/uncovered_fields.txt", &missing).unwrap();
+    }
+    let known = std::fs::read_to_string("tests/resources/uncovered_fields.txt").unwrap();
+    let new: Vec<_> = missing
+        .lines()
+        .filter(|field| !known.lines().any(|known| known == *field))
+        .collect();
+    assert!(
+        new.is_empty(),
+        "the crate lacks these fields of the specs. Add them, or accept them with UPDATE_UNCOVERED=1:\n{}",
+        new.join("\n")
+    );
 }

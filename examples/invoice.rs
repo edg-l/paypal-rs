@@ -18,6 +18,7 @@ async fn main() -> Result<()> {
         InvoiceDetail::new(Currency::EUR),
         [Item::new("Mug", "2", Money::eur("10.00"))],
     )
+    .primary_recipients([RecipientInfo::from_email("buyer@example.com")])
     .invoicer(InvoicerInfo::new().name(Name::new().full_name("Test Person")));
 
     let invoice = client.execute(&CreateDraftInvoice::new(payload)).await?;

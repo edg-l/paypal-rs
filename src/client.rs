@@ -309,8 +309,13 @@ async fn decode<T: DeserializeOwned>(res: reqwest::Response) -> Result<T, Respon
     let body = res.bytes().await?;
 
     if status.is_success() {
-        // Endpoints that answer 204 No Content have a response type that deserializes from `null`.
-        let json: &[u8] = if body.is_empty() { b"null" } else { &body };
+        // The response type `()` holds nothing, and PayPal answers some of its endpoints with a body such as the id.
+        // An empty body is read as `null`, which is a `None` for the endpoints that only sometimes have a response.
+        let json: &[u8] = if size_of::<T>() == 0 || body.is_empty() {
+            b"null"
+        } else {
+            &body
+        };
         serde_json::from_slice(json).map_err(ResponseError::DecodeError)
     } else {
         match serde_json::from_slice::<PaypalError>(&body) {

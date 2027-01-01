@@ -21,6 +21,15 @@ TYPES = {
         "PaymentSourceResponse": "payment_source_response",
         "Order": "order",
     },
+    "invoicing_v2": {
+        "invoices::InvoicePayload": "invoice",
+        "invoices::Invoice": "invoice",
+        "invoices::InvoiceList": "invoices",
+        "invoices::PaymentDetail": "payment_detail",
+        "invoices::RefundDetail": "refund_detail",
+        "invoices::CancelReason": "notification",
+        "invoices::SendInvoicePayload": "notification",
+    },
     "payments_payment_v2": {
         "CapturePayload": "capture_request",
         "RefundPayload": "refund_request",
@@ -80,7 +89,7 @@ BY_NAME = {"currency_code": "EUR", "country_code": "ES", "percentage": "10.5"}
 
 
 # Optional in the specs, which mark hardly any field of a response as required, but part of every real response.
-ALWAYS = {"id", "status", "batch_header", "plan_id", "name", "event_type", "resource", "amount", "store_in_vault"}
+ALWAYS = {"id", "status", "batch_header", "plan_id", "name", "event_type", "resource", "amount", "store_in_vault", "currency_code", "value", "items"}
 
 
 class Sampler:

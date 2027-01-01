@@ -179,10 +179,12 @@ payload! {
     #[derive(Debug, Serialize, Deserialize, Default, Clone)]
     pub struct InvoicerInfo {
         optional:
-        /// Required. The business name of the party.
+        /// The business name of the party.
         pub business_name: String,
-        /// The first and Last name of the recipient.
+        /// The first and Last name of the invoicer.
         pub name: Name,
+        /// The address of the invoicer.
+        pub address: Address,
         /// The invoicer email address, which must be listed in the user's PayPal profile.
         /// If you omit this value, notifications are sent from and to the primary email address but do not appear on the invoice.
         pub email_address: String,
@@ -203,9 +205,9 @@ payload! {
     /// Billing information
     #[derive(Debug, Serialize, Deserialize, Default, Clone)]
     pub struct BillingInfo {
-        /// Required. The business name of the party.
-        pub business_name: String,
         optional:
+        /// The business name of the party.
+        pub business_name: String,
         /// The first and Last name of the recipient.
         pub name: Name,
         /// The address of the recipient.
@@ -223,11 +225,11 @@ payload! {
 
 payload! {
     /// Contact information
-    #[derive(Debug, Serialize, Deserialize, Clone)]
+    #[derive(Debug, Serialize, Deserialize, Default, Clone)]
     pub struct ContactInformation {
-        /// Required. The business name of the party.
-        pub business_name: String,
         optional:
+        /// The business name of the party.
+        pub business_name: String,
         /// The first and Last name of the recipient.
         pub name: Name,
         /// The address of the recipient.
@@ -269,7 +271,7 @@ payload! {
         /// The discount as a percentage value. Value is from 0 to 100. Supports up to five decimal places.
         pub percent: String,
         /// The invoice level discount amount. Value is from 0 to 1000000. Supports up to two decimal places.
-        pub amount: Box<Amount>,
+        pub amount: Money,
     }
 }
 
@@ -578,7 +580,7 @@ payload! {
         /// The invoicer information. Includes the business name, email, address, phone, fax, tax ID, additional notes, and logo URL.
         pub invoicer: InvoicerInfo,
         /// The billing and shipping information. Includes name, email, address, phone and language.
-        pub primary_recipient: Vec<RecipientInfo>,
+        pub primary_recipients: Vec<RecipientInfo>,
         /// An array of one or more CC: emails to which notifications are sent.
         /// If you omit this parameter, a notification is sent to all CC: email addresses that are part of the invoice.
         pub additional_recipients: Vec<String>,
@@ -631,6 +633,7 @@ pub struct Invoice {
 }
 
 /// A invoice list
+#[skip_serializing_none]
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct InvoiceList {
     /// Total items. Returned only when the query asks for it.
@@ -721,5 +724,12 @@ pub struct RefundReference {
 impl IntoField<Amount> for Money {
     fn into_field(self) -> Amount {
         Amount::new(self.currency_code, self.value)
+    }
+}
+
+impl RecipientInfo {
+    /// Bills the owner of an email address.
+    pub fn from_email(email_address: impl IntoField<String>) -> Self {
+        Self::new().billing_info(BillingInfo::new().email_address(email_address))
     }
 }

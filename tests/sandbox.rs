@@ -3,7 +3,7 @@
 //! Run it with `cargo test --test sandbox -- --ignored`. It deletes or cancels what it creates where PayPal allows that.
 
 use color_eyre::Result;
-use paypal_rs::{invoices, orders::*, subscriptions::*, vault::*, webhooks::*, Client, PaypalEnv};
+use paypal_rs::{orders::*, subscriptions::*, vault::*, webhooks::*, Client, PaypalEnv};
 use serde_json::json;
 
 const RETURN_URL: &str = "https://example.com/return";
@@ -116,15 +116,44 @@ async fn setup_token() -> Result<()> {
 #[tokio::test]
 #[ignore = "needs sandbox credentials"]
 async fn invoice() -> Result<()> {
+    use paypal_rs::invoices::*;
+
     let client = client();
-    let payload = invoices::InvoicePayload::new(
-        invoices::InvoiceDetail::new(Currency::EUR),
-        [invoices::Item::new("Mug", "1", Money::eur("10.00"))],
-    );
-    let draft = client.execute(&invoices::CreateDraftInvoice::new(payload)).await?;
-    client.execute(&invoices::GetInvoice::new(&draft.id)).await?;
-    client.execute(&invoices::ListInvoices::new()).await?;
-    client.execute(&invoices::DeleteInvoice::new(&draft.id)).await?;
+    let payload = InvoicePayload::new(
+        InvoiceDetail::new(Currency::EUR),
+        [Item::new("Mug", "1", Money::eur("10.00"))],
+    )
+    .primary_recipients([RecipientInfo::from_email("nobody@example.com")]);
+    let draft = client.execute(&CreateDraftInvoice::new(payload.clone())).await?;
+    client.execute(&DeleteInvoice::new(&draft.id)).await?;
+
+    let mut invoice = client.execute(&CreateDraftInvoice::new(payload)).await?;
+    let recipient = invoice.primary_recipients.clone().unwrap()[0]
+        .billing_info
+        .clone()
+        .unwrap();
+    assert_eq!(recipient.email_address.as_deref(), Some("nobody@example.com"));
+    invoice.detail.note = Some("Thanks".to_string());
+    let quiet = UpdateInvoiceQuery::new(false, false);
+    let invoice = client.execute(&UpdateInvoice::new(invoice, quiet)).await?;
+    assert_eq!(invoice.detail.note.as_deref(), Some("Thanks"));
+
+    let send = SendInvoice::new(&invoice.id).payload(SendInvoicePayload::new().send_to_recipient(false));
+    client.execute(&send).await?;
+    client.execute(&RemindInvoice::new(&invoice.id)).await?;
+    let payment = PaymentDetail::new(PaymentMethod::Cash)
+        .payment_date(chrono::NaiveDate::from_ymd_opt(2024, 1, 2).unwrap())
+        .amount(Money::eur("4.00"));
+    let payment = client.execute(&RecordInvoicePayment::new(&invoice.id, payment)).await?;
+    let paid = client.execute(&GetInvoice::new(&invoice.id)).await?;
+    assert_eq!(paid.status, Status::PartiallyPaid);
+    client
+        .execute(&DeleteInvoicePayment::new(&invoice.id, &payment.payment_id))
+        .await?;
+    client.execute(&CancelInvoice::new(&invoice.id)).await?;
+
+    let all = client.fetch_all(&ListInvoices::new()).await?;
+    assert!(all.iter().any(|other| other.id == invoice.id));
     Ok(())
 }
 

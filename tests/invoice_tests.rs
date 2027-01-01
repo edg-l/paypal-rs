@@ -1,6 +1,6 @@
 mod common;
 
-use paypal_rs::{invoices::*, HeaderParams, ResponseError};
+use paypal_rs::{HeaderParams, ResponseError, invoices::*};
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, ResponseTemplate};

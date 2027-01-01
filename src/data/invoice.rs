@@ -1,6 +1,6 @@
 //! Paypal object definitions used in the invoice api.
 
-use crate::payload::{payload, IntoField};
+use crate::payload::{IntoField, payload};
 use crate::{data::common::LinkDescription, data::common::*};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -667,27 +667,6 @@ payload! {
     }
 }
 
-/// QR pay action
-pub const QR_ACTION_PAY: &str = "pay";
-/// QR details action
-pub const QR_ACTION_DETAILS: &str = "details";
-
-payload! {
-    /// QR creation parameters
-    #[derive(Debug, Serialize, Deserialize, Default, Clone)]
-    pub struct QRCodeParams {
-        /// The width, in pixels, of the QR code image. Value is from 150 to 500.
-        pub width: i32,
-        /// The height, in pixels, of the QR code image. Value is from 150 to 500.
-        pub height: i32,
-        optional:
-        /// The type of URL for which to generate a QR code. Valid values are pay and details.
-        ///
-        /// Check QR_ACTION_PAY and QR_ACTION_DETAILS constants
-        pub action: String,
-    }
-}
-
 payload! {
     /// Send Invoice Payload
     #[derive(Debug, Serialize, Deserialize, Default, Clone)]
@@ -731,5 +710,202 @@ impl RecipientInfo {
     /// Bills the owner of an email address.
     pub fn from_email(email_address: impl IntoField<String>) -> Self {
         Self::new().billing_info(BillingInfo::new().email_address(email_address))
+    }
+}
+
+payload! {
+    /// Selects the invoices to return. Every field that is set has to match.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct InvoiceSearch {
+        optional:
+        /// The start of the email address of the recipient.
+        pub recipient_email: String,
+        /// The start of the first name of the recipient.
+        pub recipient_first_name: String,
+        /// The start of the last name of the recipient.
+        pub recipient_last_name: String,
+        /// The start of the business name of the recipient.
+        pub recipient_business_name: String,
+        /// The start of the invoice number.
+        pub invoice_number: String,
+        /// The statuses.
+        pub status: Vec<Status>,
+        /// The reference, such as a purchase order number.
+        pub reference: String,
+        /// The currency.
+        pub currency_code: Currency,
+        /// A part of your private note.
+        pub memo: String,
+        /// The total amount.
+        pub total_amount_range: AmountRange,
+        /// The invoice date.
+        pub invoice_date_range: DateRange,
+        /// The due date.
+        pub due_date_range: DateRange,
+        /// The payment date.
+        pub payment_date_range: TimeRange,
+        /// The creation date.
+        pub creation_date_range: TimeRange,
+        /// Whether the invoice is archived.
+        pub archived: bool,
+    }
+}
+
+payload! {
+    /// A range of amounts.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct AmountRange {
+        /// The lowest amount.
+        pub lower_amount: Money,
+        /// The highest amount.
+        pub upper_amount: Money,
+    }
+}
+
+payload! {
+    /// A range of dates.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct DateRange {
+        /// The first date.
+        pub start: chrono::NaiveDate,
+        /// The last date.
+        pub end: chrono::NaiveDate,
+    }
+}
+
+payload! {
+    /// A range of times.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct TimeRange {
+        /// The start.
+        pub start: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
+        /// The end.
+        pub end: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
+    }
+}
+
+/// The QR code of an invoice.
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct QrCode {
+    /// The image, as the content of a png file.
+    pub png: Vec<u8>,
+}
+
+payload! {
+    /// A template to create, or the new version of one.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct TemplatePayload {
+        /// The name. Each template needs a different one.
+        pub name: String,
+        /// What an invoice from the template starts with.
+        pub template_info: TemplateInfo,
+        optional:
+        /// Whether new invoices use this template.
+        pub default_template: bool,
+        /// The unit of the items.
+        pub unit_of_measure: UnitOfMeasure,
+        /// Which fields are shown.
+        pub settings: TemplateSettings,
+    }
+}
+
+payload! {
+    /// What an invoice from a template starts with.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct TemplateInfo {
+        /// The currency, notes and terms.
+        pub detail: InvoiceDetail,
+        optional:
+        /// The invoicer.
+        pub invoicer: InvoicerInfo,
+        /// The recipients.
+        pub primary_recipients: Vec<RecipientInfo>,
+        /// The email addresses that get a copy.
+        pub additional_recipients: Vec<String>,
+        /// The items.
+        pub items: Vec<Item>,
+        /// The configuration.
+        pub configuration: Configuration,
+    }
+}
+
+payload! {
+    /// Which fields a template shows.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct TemplateSettings {
+        optional:
+        /// The fields of the items.
+        pub template_item_settings: Vec<TemplateSetting>,
+        /// The fields of the subtotal.
+        pub template_subtotal_settings: Vec<TemplateSetting>,
+    }
+}
+
+payload! {
+    /// Whether a template shows a field.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct TemplateSetting {
+        /// The field, such as `items.date`, `items.tax`, `discount` or `shipping`.
+        pub field_name: String,
+        /// Whether it is shown.
+        pub display_preference: DisplayPreference,
+    }
+}
+
+payload! {
+    /// Whether a field is shown.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct DisplayPreference {
+        /// Whether the field is hidden.
+        pub hidden: bool,
+    }
+}
+
+/// A template for invoices.
+#[skip_serializing_none]
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct InvoiceTemplate {
+    /// The id of the template.
+    pub id: String,
+    /// The name.
+    pub name: Option<String>,
+    /// What an invoice from the template starts with.
+    pub template_info: Option<TemplateInfo>,
+    /// Whether new invoices use this template.
+    pub default_template: Option<bool>,
+    /// Whether PayPal made this template. It cannot be changed then.
+    pub standard_template: Option<bool>,
+    /// The unit of the items.
+    pub unit_of_measure: Option<UnitOfMeasure>,
+    /// Which fields are shown.
+    pub settings: Option<TemplateSettings>,
+    /// An array of related HATEOAS links.
+    #[serde(default)]
+    pub links: Vec<LinkDescription>,
+}
+
+/// The templates of an account.
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Clone)]
+pub struct TemplateList {
+    /// The templates.
+    #[serde(default)]
+    pub templates: Vec<InvoiceTemplate>,
+    /// An array of related HATEOAS links.
+    #[serde(default)]
+    pub links: Vec<LinkDescription>,
+}
+
+payload! {
+    /// The size and the target of a QR code.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct QrCodeParams {
+        optional:
+        /// The width in pixels, from 150 to 500. The default is 500.
+        pub width: u32,
+        /// The height in pixels, from 150 to 500. The default is 500.
+        pub height: u32,
+        /// What the code opens: `pay`, which is the default, or `details`.
+        pub action: String,
     }
 }

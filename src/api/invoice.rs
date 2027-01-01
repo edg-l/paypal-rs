@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     data::{common::*, invoice::*, orders::InvoiceNumber},
-    endpoint::{endpoint, paged, path_segment, Endpoint},
+    endpoint::{Endpoint, PagedEndpoint, endpoint, paged, path_segment},
     payload::payload,
 };
 
@@ -176,5 +176,132 @@ endpoint! {
     DeleteInvoiceRefund {
         path invoice_id: "The invoice id.",
         path transaction_id: "The id of the payment or refund that was recorded.",
+    }
+}
+
+endpoint! {
+    /// Searches invoices. The query selects the page.
+    POST "/v2/invoicing/search-invoices" => InvoiceList,
+    SearchInvoices {
+        default_query query: PageQuery,
+        default_body search: InvoiceSearch,
+    }
+}
+
+paged!(SearchInvoices, Invoice, items);
+
+/// Makes a QR code with which the payer opens an invoice, by ID. The invoice has to be sent before.
+#[derive(Debug, Clone)]
+pub struct GenerateInvoiceQrCode {
+    /// The invoice id.
+    pub invoice_id: String,
+    /// The size and the target.
+    pub params: QrCodeParams,
+}
+
+impl GenerateInvoiceQrCode {
+    /// New constructor.
+    pub fn new(invoice_id: impl ToString) -> Self {
+        Self {
+            invoice_id: invoice_id.to_string(),
+            params: QrCodeParams::default(),
+        }
+    }
+
+    /// Sets the size and the target.
+    pub fn params(mut self, params: QrCodeParams) -> Self {
+        self.params = params;
+        self
+    }
+}
+
+impl Endpoint for GenerateInvoiceQrCode {
+    type Query = ();
+
+    type Body = QrCodeParams;
+
+    type Response = QrCode;
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        let id = path_segment(&self.invoice_id);
+        format!("/v2/invoicing/invoices/{id}/generate-qr-code").into()
+    }
+
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::POST
+    }
+
+    fn body(&self) -> Option<Self::Body> {
+        Some(self.params.clone())
+    }
+
+    /// Reads the image from a multipart form, in which it is a part in base64.
+    fn read(body: &[u8]) -> Result<Self::Response, serde_json::Error> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        use serde::de::Error;
+
+        let text = std::str::from_utf8(body).map_err(Error::custom)?;
+        let (_, part) = text
+            .split_once("\r\n\r\n")
+            .ok_or_else(|| Error::custom("the response has no image"))?;
+        let image = part.split("\r\n").next().unwrap_or_default();
+        let png = STANDARD.decode(image).map_err(Error::custom)?;
+        Ok(QrCode { png })
+    }
+}
+
+endpoint! {
+    /// Lists the templates for invoices.
+    GET "/v2/invoicing/templates" => TemplateList,
+    ListInvoiceTemplates {
+        default_query query: PageQuery,
+    }
+}
+
+impl PagedEndpoint for ListInvoiceTemplates {
+    type Item = InvoiceTemplate;
+
+    fn first_page(mut self) -> Self {
+        self.query.page = Some(1);
+        self
+    }
+
+    fn next_page(mut self, response: Self::Response) -> (Vec<Self::Item>, Option<Self>) {
+        let has_next = response.links.iter().any(|link| link.rel.as_deref() == Some("next"));
+        self.query.page = self.query.page.map(|page| page + 1);
+        (response.templates, has_next.then_some(self))
+    }
+}
+
+endpoint! {
+    /// Creates a template for invoices.
+    POST "/v2/invoicing/templates" => InvoiceTemplate,
+    CreateInvoiceTemplate {
+        body payload: TemplatePayload,
+    }
+}
+
+endpoint! {
+    /// Shows a template, by ID.
+    GET "/v2/invoicing/templates/{}" => InvoiceTemplate,
+    GetInvoiceTemplate {
+        path template_id: "The id of the template.",
+    }
+}
+
+endpoint! {
+    /// Replaces a template, by ID.
+    PUT "/v2/invoicing/templates/{}" => InvoiceTemplate,
+    UpdateInvoiceTemplate {
+        path template_id: "The id of the template.",
+        body payload: TemplatePayload,
+    }
+}
+
+endpoint! {
+    /// Deletes a template, by ID.
+    DELETE "/v2/invoicing/templates/{}" => (),
+    DeleteInvoiceTemplate {
+        path template_id: "The id of the template.",
     }
 }

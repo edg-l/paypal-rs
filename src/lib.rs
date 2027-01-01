@@ -25,25 +25,25 @@ pub mod orders {
     //!
     //! Create an order, send the buyer to its approval page, and capture it when they return.
 
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
     pub use crate::api::orders::*;
     #[doc(no_inline)]
     pub use crate::common::*;
     pub use crate::data::orders::*;
     #[doc(no_inline)]
     pub use crate::payments::{Authorization, AuthorizationStatus, Capture, CaptureStatus, Refund, RefundStatus};
-    #[doc(no_inline)]
-    pub use crate::Endpoint;
 }
 
 pub mod payments {
     //! Capture and void authorized payments, and refund captured ones.
 
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
     pub use crate::api::payments::*;
     #[doc(no_inline)]
     pub use crate::common::*;
     pub use crate::data::payment::*;
-    #[doc(no_inline)]
-    pub use crate::Endpoint;
 }
 
 pub mod subscriptions {
@@ -51,6 +51,8 @@ pub mod subscriptions {
     //!
     //! Create a product and a plan once. Then create a subscription for each buyer, and send them to its approval page.
 
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
     pub use crate::api::products::*;
     pub use crate::api::subscriptions::*;
     #[doc(no_inline)]
@@ -59,8 +61,6 @@ pub mod subscriptions {
     pub use crate::data::subscriptions::*;
     #[doc(no_inline)]
     pub use crate::orders::{PayerName, PaymentMethod, Phone, ShippingDetail, ShippingPreference};
-    #[doc(no_inline)]
-    pub use crate::Endpoint;
 }
 
 pub mod vault {
@@ -69,25 +69,25 @@ pub mod vault {
     //! To save one without a payment, create a setup token, have the buyer approve it, and create a payment token from it.
     //! To save one during a payment, set the `attributes` of the payment source of an order.
 
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
     pub use crate::api::vault::*;
     #[doc(no_inline)]
     pub use crate::common::*;
     pub use crate::data::vault::*;
     #[doc(no_inline)]
     pub use crate::orders::{CustomerType, PaymentCard, UsagePattern, UsageType, VaultCustomer, VerificationMethod};
-    #[doc(no_inline)]
-    pub use crate::Endpoint;
 }
 
 pub mod payouts {
     //! Send money to many receivers at once.
 
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
     pub use crate::api::payouts::*;
     #[doc(no_inline)]
     pub use crate::common::*;
     pub use crate::data::payouts::*;
-    #[doc(no_inline)]
-    pub use crate::Endpoint;
 }
 
 pub mod webhooks {
@@ -95,27 +95,62 @@ pub mod webhooks {
     //!
     //! Create a webhook once, and check every request to its address with [Client::verify_webhook](crate::Client::verify_webhook).
 
-    pub use crate::api::webhooks::*;
-    #[doc(no_inline)]
-    pub use crate::common::*;
-    pub use crate::data::webhooks::*;
     #[doc(no_inline)]
     pub use crate::Endpoint;
     #[doc(no_inline)]
     pub use crate::WebhookError;
+    pub use crate::api::webhooks::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::webhooks::*;
 }
 
 pub mod invoices {
     //! Create, send and manage invoices.
 
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
     pub use crate::api::invoice::*;
     #[doc(no_inline)]
     pub use crate::common::*;
     pub use crate::data::invoice::*;
     #[doc(no_inline)]
     pub use crate::orders::InvoiceNumber;
+}
+
+pub mod disputes {
+    //! Respond to the complaints of buyers.
+
     #[doc(no_inline)]
     pub use crate::Endpoint;
+    pub use crate::api::disputes::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::disputes::*;
+}
+
+pub mod reports {
+    //! Search the transactions of your account, and read its balances.
+
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+    pub use crate::api::reports::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::reports::*;
+}
+
+pub mod tracking {
+    //! Tell PayPal and the buyer about shipments.
+    //!
+    //! For a payment of an order, [AddOrderTracker](crate::orders::AddOrderTracker) does the same.
+
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+    pub use crate::api::tracking::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::tracking::*;
 }
 
 /// The paypal api endpoint used on a live application.

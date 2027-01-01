@@ -1,7 +1,7 @@
 //! Creates a product, a monthly plan and a subscription in the sandbox.
 
 use color_eyre::Result;
-use paypal_rs::{subscriptions::*, Client, PaypalEnv};
+use paypal_rs::{Client, PaypalEnv, subscriptions::*};
 
 #[tokio::main]
 async fn main() -> Result<()> {

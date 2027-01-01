@@ -1,7 +1,7 @@
 //! Refunds a captured payment in the sandbox: `cargo run --example refund -- CAPTURE_ID [AMOUNT IN EUR]`
 
-use color_eyre::{eyre::eyre, Result};
-use paypal_rs::{payments::*, Client, PaypalEnv, ResponseError};
+use color_eyre::{Result, eyre::eyre};
+use paypal_rs::{Client, PaypalEnv, ResponseError, payments::*};
 
 #[tokio::main]
 async fn main() -> Result<()> {

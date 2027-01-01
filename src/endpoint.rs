@@ -1,6 +1,6 @@
 //! This module contains the endpoint trait used to implemented api endpoints.
 
-use serde::{de::DeserializeOwned, Serialize};
+use serde::{Serialize, de::DeserializeOwned};
 use std::borrow::Cow;
 
 /// A trait implemented by api endpoints.
@@ -35,6 +35,17 @@ pub trait Endpoint {
     fn idempotency_key(&self) -> Option<&str> {
         None
     }
+
+    /// Reads the body of a successful response. Only needed for a response that is not json.
+    fn read(body: &[u8]) -> Result<Self::Response, serde_json::Error> {
+        // The response type `()` holds nothing, and PayPal answers some of its endpoints with a body such as the id.
+        // An empty body is read as `null`, which is a `None` for the endpoints that only sometimes have a response.
+        if size_of::<Self::Response>() == 0 || body.is_empty() {
+            serde_json::from_slice(b"null")
+        } else {
+            serde_json::from_slice(body)
+        }
+    }
 }
 
 /// An endpoint that returns a list in pages. [Client::fetch_all](crate::Client::fetch_all) collects them.
@@ -42,11 +53,18 @@ pub trait PagedEndpoint: Endpoint + Clone {
     /// The items of the list.
     type Item;
 
-    /// Selects a page, starting at 1, and asks for the number of pages.
-    fn select_page(&mut self, page: u32);
+    /// Returns the endpoint for the first page.
+    fn first_page(self) -> Self;
 
-    /// Returns the items of a page, and the number of pages if the response has it.
-    fn into_items(response: Self::Response) -> (Vec<Self::Item>, Option<i64>);
+    /// Returns the items of the response, and the endpoint for the next page if there is one.
+    fn next_page(self, response: Self::Response) -> (Vec<Self::Item>, Option<Self>);
+}
+
+/// Returns the number of the next page, if the one with the given number is not the last.
+pub(crate) fn next_number(page: Option<u32>, items: usize, total_pages: Option<i64>) -> Option<u32> {
+    let page = page?;
+    let is_last = items == 0 || total_pages.is_some_and(|total| i64::from(page) >= total);
+    (!is_last).then_some(page + 1)
 }
 
 /// Returns an id as one segment of a [relative path](Endpoint::relative_path), with every special character escaped.
@@ -198,13 +216,16 @@ macro_rules! paged {
         impl $crate::endpoint::PagedEndpoint for $name {
             type Item = $item;
 
-            fn select_page(&mut self, page: u32) {
-                self.query.page = Some(page);
+            fn first_page(mut self) -> Self {
+                self.query.page = Some(1);
                 self.query.total_required = Some(true);
+                self
             }
 
-            fn into_items(response: Self::Response) -> (Vec<Self::Item>, Option<i64>) {
-                (response.$items, response.total_pages)
+            fn next_page(mut self, response: Self::Response) -> (Vec<Self::Item>, Option<Self>) {
+                let items = response.$items;
+                self.query.page = $crate::endpoint::next_number(self.query.page, items.len(), response.total_pages);
+                (items, self.query.page.is_some().then_some(self))
             }
         }
     };

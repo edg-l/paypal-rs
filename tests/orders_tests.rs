@@ -1,4 +1,4 @@
-use paypal_rs::{orders::*, Client, PaypalEnv};
+use paypal_rs::{Client, PaypalEnv, orders::*};
 use wiremock::matchers::{basic_auth, bearer_token, body_string, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

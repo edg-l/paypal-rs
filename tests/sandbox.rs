@@ -3,7 +3,7 @@
 //! Run it with `cargo test --test sandbox -- --ignored`. It deletes or cancels what it creates where PayPal allows that.
 
 use color_eyre::Result;
-use paypal_rs::{orders::*, subscriptions::*, vault::*, webhooks::*, Client, PaypalEnv};
+use paypal_rs::{Client, PaypalEnv, orders::*, subscriptions::*, vault::*, webhooks::*};
 use serde_json::json;
 
 const RETURN_URL: &str = "https://example.com/return";
@@ -17,6 +17,11 @@ fn client() -> Client {
         variable("PAYPAL_SECRET"),
         PaypalEnv::Sandbox,
     )
+}
+
+/// Returns the current time, with its nanoseconds.
+fn now() -> chrono::DateTime<chrono::Utc> {
+    std::time::SystemTime::now().into()
 }
 
 /// Returns an id that no earlier run has used.
@@ -69,7 +74,9 @@ async fn subscription() -> Result<()> {
     let plan = client.execute(&CreatePlan::new(plan)).await?;
 
     let context = SubscriptionContext::new(RETURN_URL, CANCEL_URL);
-    let payload = SubscriptionPayload::new(&plan.id).application_context(context);
+    let payload = SubscriptionPayload::new(&plan.id)
+        .application_context(context)
+        .start_time(now() + chrono::TimeDelta::days(1));
     let subscription = client.execute(&CreateSubscription::new(payload)).await?;
     assert_eq!(subscription.status, SubscriptionStatus::ApprovalPending);
     assert!(subscription.approval_url().is_some());
@@ -95,7 +102,11 @@ async fn webhook() -> Result<()> {
     assert!(listed.webhooks.iter().any(|other| other.id == webhook.id));
 
     assert!(!client.execute(&ListEventTypes::new()).await?.event_types.is_empty());
-    for event in client.execute(&ListWebhookEvents::new()).await?.events {
+    for event in client
+        .execute(&ListWebhookEvents::new().query(EventQuery::new().start_time(now() - chrono::TimeDelta::days(2))))
+        .await?
+        .events
+    {
         event.typed_resource()?;
     }
     Ok(())
@@ -140,6 +151,8 @@ async fn invoice() -> Result<()> {
 
     let send = SendInvoice::new(&invoice.id).payload(SendInvoicePayload::new().send_to_recipient(false));
     client.execute(&send).await?;
+    let code = GenerateInvoiceQrCode::new(&invoice.id).params(QrCodeParams::new().width(200).height(200));
+    assert!(client.execute(&code).await?.png.starts_with(b"\x89PNG\r\n"));
     client.execute(&RemindInvoice::new(&invoice.id)).await?;
     let payment = PaymentDetail::new(PaymentMethod::Cash)
         .payment_date(chrono::NaiveDate::from_ymd_opt(2024, 1, 2).unwrap())
@@ -154,6 +167,14 @@ async fn invoice() -> Result<()> {
 
     let all = client.fetch_all(&ListInvoices::new()).await?;
     assert!(all.iter().any(|other| other.id == invoice.id));
+
+    let search = InvoiceSearch::new()
+        .recipient_email("nobody@example.com")
+        .status([Status::Cancelled])
+        .creation_date_range(TimeRange::new(now() - chrono::TimeDelta::days(2), now()))
+        .total_amount_range(AmountRange::new(Money::eur("9.00"), Money::eur("11.00")));
+    let found = client.fetch_all(&SearchInvoices::new().search(search)).await?;
+    assert!(found.iter().all(|other| other.status == Status::Cancelled));
     Ok(())
 }
 
@@ -287,5 +308,107 @@ async fn save_a_card_and_pay_with_it() -> Result<()> {
         .await?;
     client.execute(&DeletePaymentToken::new(&token.id)).await?;
     assert_eq!(order.status, OrderStatus::Completed, "{order:#?}");
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn invoice_template() -> Result<()> {
+    use paypal_rs::invoices::*;
+
+    let client = client();
+    let info = TemplateInfo::new(InvoiceDetail::new(Currency::EUR)).items([Item::new("Mug", "1", Money::eur("10.00"))]);
+    let name = unique("template");
+    let payload = TemplatePayload::new(&name, info).unit_of_measure(UnitOfMeasure::Quantity);
+    let template = client.execute(&CreateInvoiceTemplate::new(payload.clone())).await?;
+    let listed = client.fetch_all(&ListInvoiceTemplates::new()).await?;
+
+    let hidden = TemplateSetting::new("items.tax", DisplayPreference::new(true));
+    let changed = payload.settings(TemplateSettings::new().template_item_settings([hidden]));
+    client
+        .execute(&UpdateInvoiceTemplate::new(&template.id, changed))
+        .await?;
+    client.execute(&GetInvoiceTemplate::new(&template.id)).await?;
+    client.execute(&DeleteInvoiceTemplate::new(&template.id)).await?;
+    assert!(listed.iter().any(|other| other.id == template.id), "{listed:#?}");
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn tracking() -> Result<()> {
+    use paypal_rs::tracking::*;
+
+    let client = client();
+    let payload = OrderPayload::capture(Money::eur("3.00")).payment_source(PaymentSource::new().card(test_card()));
+    let order = client
+        .execute(&CreateOrder::new(payload).request_id(unique("tracking")))
+        .await?;
+    let capture = order.captures().next().unwrap().id.clone();
+
+    let tracker = OrderTrackerPayload::new(&capture, "443844607820", "FEDEX");
+    let order = client.execute(&AddOrderTracker::new(&order.id, tracker)).await?;
+    let units = order.purchase_units.unwrap();
+    let trackers = units[0].shipping.as_ref().unwrap().trackers.as_ref().unwrap();
+    let cancel = PatchOperation::replace("/status", "CANCELLED");
+    client
+        .execute(&UpdateOrderTracker::new(&order.id, &trackers[0].id, [cancel]))
+        .await?;
+
+    let payload = TrackerPayload::new(&capture, TrackingStatus::Shipped)
+        .tracking_number("443844607821")
+        .carrier("FEDEX");
+    let added = client
+        .execute(&AddTrackers::new(TrackersPayload::new([payload.clone()])))
+        .await?;
+    assert!(added.errors.is_empty(), "{:?}", added.errors);
+    let id = added.tracker_identifiers[0].id();
+    let found = client.execute(&GetTracker::new(&id)).await?;
+    assert_eq!(found.id(), id);
+    let listed = client.execute(&ListTrackers::new(TrackerQuery::new(&capture))).await?;
+    assert!(!listed.trackers.is_empty());
+
+    let delivered = payload.status(TrackingStatus::Delivered);
+    client.execute(&UpdateTracker::new(&id, delivered)).await?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn reports() -> Result<()> {
+    use paypal_rs::reports::*;
+
+    let client = client();
+    let balances = client.execute(&ListBalances::new()).await?;
+    assert!(!balances.balances.is_empty());
+
+    client
+        .execute(&ListBalances::new().query(BalanceQuery::new().as_of_time(now())))
+        .await?;
+    let search = TransactionSearch::new(now() - chrono::TimeDelta::days(30), now()).fields("all");
+    let transactions = client.fetch_all(&SearchTransactions::new(search)).await?;
+    println!("{} transactions: {transactions:#?}", transactions.len());
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn disputes() -> Result<()> {
+    use paypal_rs::disputes::*;
+
+    let client = client();
+    let query = DisputeQuery::new()
+        .page_size(2)
+        .start_time(now() - chrono::TimeDelta::days(30));
+    client.fetch_all(&ListDisputes::new().query(query)).await?;
+    for dispute in client.fetch_all(&ListDisputes::new()).await? {
+        client.execute(&GetDispute::new(&dispute.dispute_id)).await?;
+    }
+    let error = client
+        .execute(&ProvideEvidence::new("PP-D-1", [Evidence::shipped("DHL", "1")]))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, paypal_rs::ResponseError::ApiError(_)), "{error}");
+    println!("{error}");
     Ok(())
 }

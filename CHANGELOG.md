@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+
+- Disputes: list, show, and respond with evidence, messages and offers.
+- Transaction search and balances, in `reports`.
+- Shipment tracking, in `tracking` for any payment and with `AddOrderTracker` for an order.
+- Invoice search, templates and QR codes.
+- `Client::verify_webhook_locally`, which checks a webhook without asking PayPal each time. Needs the feature
+  `local-verify`.
+- `Endpoint::read`, for endpoints of your own whose response is not json.
+
+### Changed
+
+- The crate uses the 2024 edition and needs Rust 1.88.
+- `PagedEndpoint` has `first_page` and `next_page`, to support lists whose pages have a token instead of a number.
+- `QrCodeParams` replaces `QRCodeParams`, and the constants `QR_ACTION_PAY` and `QR_ACTION_DETAILS` are gone.
+
+### Fixed
+
+- PayPal refused dates in queries such as `EventQuery`, because they had nanoseconds.
+
 ## 0.5.1
 
 ### Security

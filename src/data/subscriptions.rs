@@ -1,10 +1,10 @@
 //! Paypal object definitions used by the subscriptions api.
 
-use crate::payload::{payload, IntoField};
+use crate::payload::{IntoField, payload};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
-use super::common::{approval_url, LinkDescription, Money};
+use super::common::{LinkDescription, Money, approval_url};
 use super::orders::{PayerName, PaymentMethod, Phone, ShippingDetail, ShippingPreference};
 use super::payment::CaptureStatus;
 use super::payment_source::{CardResponse, PaymentCard};
@@ -190,9 +190,9 @@ payload! {
         /// The version. Set by PayPal.
         pub version: u32,
         /// The date and time of creation. Set by PayPal.
-        pub create_time: chrono::DateTime<chrono::Utc>,
+        pub create_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
         /// The date and time of the last update. Set by PayPal.
-        pub update_time: chrono::DateTime<chrono::Utc>,
+        pub update_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
     }
 }
 
@@ -298,7 +298,7 @@ payload! {
         /// Who subscribes.
         pub subscriber: SubscriberPayload,
         /// The start. The default is now.
-        pub start_time: chrono::DateTime<chrono::Utc>,
+        pub start_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
         /// The quantity of the product.
         pub quantity: String,
         /// The shipping charges.
@@ -642,9 +642,9 @@ payload! {
     #[derive(Debug, Serialize, Deserialize, Clone)]
     pub struct TransactionQuery {
         /// The start of the period.
-        pub start_time: chrono::DateTime<chrono::Utc>,
+        pub start_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
         /// The end of the period.
-        pub end_time: chrono::DateTime<chrono::Utc>,
+        pub end_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
     }
 }
 

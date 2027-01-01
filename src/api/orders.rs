@@ -51,6 +51,27 @@ endpoint! {
     }
 }
 
+endpoint! {
+    /// Adds a shipment to an order, which helps you in a dispute and lets the buyer follow it.
+    POST "/v2/checkout/orders/{}/track" => Order,
+    AddOrderTracker {
+        path order_id: "The order id.",
+        body payload: OrderTrackerPayload,
+    }
+}
+
+endpoint! {
+    /// Updates a shipment of an order, by ID.
+    ///
+    /// Replace `/status` with `CANCELLED` to cancel it.
+    PATCH "/v2/checkout/orders/{}/trackers/{}" => (),
+    UpdateOrderTracker {
+        path order_id: "The order id.",
+        path tracker_id: "The id of the shipment.",
+        body operations: Vec<PatchOperation>,
+    }
+}
+
 impl CaptureOrder {
     /// Pays with this instead of what the buyer approved, such as a saved payment method.
     pub fn payment_source(mut self, payment_source: PaymentSource) -> Self {

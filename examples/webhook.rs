@@ -4,14 +4,14 @@
 //! webhook for its address in the developer dashboard or with `CreateWebhook`. Its id goes in PAYPAL_WEBHOOK_ID.
 
 use axum::{
+    Router,
     body::Bytes,
     extract::State,
     http::{HeaderMap, StatusCode},
     routing::post,
-    Router,
 };
 use color_eyre::Result;
-use paypal_rs::{webhooks::*, Client, PaypalEnv};
+use paypal_rs::{Client, PaypalEnv, webhooks::*};
 
 #[derive(Clone)]
 struct App {

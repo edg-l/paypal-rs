@@ -1,6 +1,6 @@
 //! Paypal object definitions used by the webhooks api.
 
-use crate::payload::{payload, IntoField};
+use crate::payload::{IntoField, payload};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_with::skip_serializing_none;
@@ -175,9 +175,9 @@ payload! {
         /// The number of events to return.
         pub page_size: u32,
         /// The start of the period.
-        pub start_time: chrono::DateTime<chrono::Utc>,
+        pub start_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
         /// The end of the period.
-        pub end_time: chrono::DateTime<chrono::Utc>,
+        pub end_time: chrono::DateTime<chrono::Utc> => "crate::payload::date::seconds",
         /// Lists only the events about this transaction.
         pub transaction_id: String,
         /// Lists only events of this kind.

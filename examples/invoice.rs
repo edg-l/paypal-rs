@@ -1,7 +1,7 @@
 //! Creates an invoice in the sandbox and sends it.
 
 use color_eyre::Result;
-use paypal_rs::{invoices::*, Client, PaypalEnv};
+use paypal_rs::{Client, PaypalEnv, invoices::*};
 
 #[tokio::main]
 async fn main() -> Result<()> {

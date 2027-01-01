@@ -1,10 +1,10 @@
 //! Paypal object definitions used by the payment method tokens api, which saves payment methods.
 
-use crate::payload::{payload, IntoField};
+use crate::payload::{IntoField, payload};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
-use super::common::{approval_url, Address, LinkDescription};
+use super::common::{Address, LinkDescription, approval_url};
 use super::orders::ShippingPreference;
 use super::payment_source::*;
 

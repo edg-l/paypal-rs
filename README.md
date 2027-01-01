@@ -11,13 +11,14 @@
 [![Docs](https://docs.rs/paypal-rs/badge.svg)](https://docs.rs/paypal-rs)
 
 An async, strongly typed Rust client for the [PayPal REST API](https://developer.paypal.com/docs/api). It covers
-orders, payments, subscriptions, saved payment methods, payouts, webhooks and invoices. This is an unofficial library, not made or endorsed by PayPal.
+orders, payments, subscriptions, saved payment methods, payouts, webhooks, invoices, disputes, shipment tracking and
+transaction search. This is an unofficial library, not made or endorsed by PayPal.
 
 ```sh
 cargo add paypal-rs
 ```
 
-TLS comes from the system by default. To use rustls instead:
+Needs Rust 1.88. TLS comes from the system by default. To use rustls instead:
 
 ```sh
 cargo add paypal-rs --no-default-features --features rustls
@@ -94,6 +95,9 @@ async fn on_event(client: &Client, headers: &HeaderMap, body: &[u8]) -> Result<(
 }
 ```
 
+With the feature `local-verify`, `Client::verify_webhook_locally` checks the signature itself. It asks PayPal only once,
+for the certificate.
+
 Pass the body exactly as it arrived. The `webhook` example is a complete server with axum.
 
 ## Errors and retries
@@ -128,24 +132,28 @@ Each one runs against the sandbox and reads `PAYPAL_CLIENTID` and `PAYPAL_SECRET
 | `cargo run --example webhook` | Receives events with axum |
 | `cargo run --example subscription` | Creates a product, a monthly plan and a subscription |
 | `cargo run --example invoice` | Creates an invoice and sends it |
+| `cargo run --example balance` | Shows the balances and the transactions of the last 30 days |
 | `cargo run --example custom_endpoint` | Calls an API that this crate does not cover |
 
 ## What is covered
 
 | API | Covered | Missing |
 |---|---|---|
-| Orders v2 | create, show, update, capture, authorize | confirm payment source, tracking |
+| Orders v2 | create, show, update, capture, authorize, track | confirm payment source |
 | Payments v2 | show, capture, reauthorize and void an authorization; show and refund a capture; show a refund | find eligible methods |
 | Subscriptions v1 | products, plans and subscriptions: everything | |
 | Payment method tokens v3 | setup tokens and payment tokens: everything | |
 | Payouts v1 | everything | |
 | Webhooks v1 | webhooks, event types, events, resend, simulate, verify | lookups |
-| Invoicing v2 | next number, create, show, list, update, delete, send, remind, cancel, record and delete payments and refunds | search, QR code, templates |
+| Invoicing v2 | invoices, payments, refunds, search, QR codes and templates: everything | |
+| Disputes v1 | list, show, evidence, appeal, accept, message, offers, returns, escalate | file uploads, which PayPal does not document |
+| Shipment tracking v1 | add, list, show, update | |
+| Transaction search v1 | transactions and balances: everything | |
 
-Disputes, transaction search, partner referrals and the other APIs have no types yet. You can still
-call them: implement the `Endpoint` trait for a type of your own and pass it to `Client::execute`, as
+Partner referrals are for marketplaces that PayPal approved, and are not covered until someone needs them. You can call
+them and anything else today: implement the `Endpoint` trait for a type of your own and pass it to `Client::execute`, as
 [`examples/custom_endpoint.rs`](https://github.com/edg-l/paypal-rs/blob/master/examples/custom_endpoint.rs) does. Pull
-requests that add such an endpoint are welcome.
+requests that add an endpoint are welcome.
 
 ## Tests
 

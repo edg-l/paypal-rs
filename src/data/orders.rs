@@ -3,7 +3,7 @@
 use super::common::*;
 use super::payment::{Authorization, Capture, Refund};
 pub use super::payment_source::*;
-use crate::payload::{payload, IntoField};
+use crate::payload::{IntoField, payload};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
@@ -268,6 +268,8 @@ payload! {
         pub address: Address,
         /// How the items reach the buyer.
         pub shipping_type: ShippingType as "type",
+        /// The shipments. Set by PayPal.
+        pub trackers: Vec<OrderTracker>,
     }
 }
 
@@ -619,4 +621,58 @@ payload! {
         /// The payment source.
         pub payment_source: PaymentSource,
     }
+}
+
+payload! {
+    /// The shipment of an order.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct OrderTrackerPayload {
+        /// The id of the captured payment.
+        pub capture_id: String,
+        /// The tracking number.
+        pub tracking_number: String,
+        /// The [carrier](https://developer.paypal.com/docs/tracking/reference/carriers/), such as `ES_CORREOS` or `OTHER`.
+        pub carrier: String,
+        optional:
+        /// The name of the carrier, if the carrier is `OTHER`.
+        pub carrier_name_other: String,
+        /// Whether PayPal sends the buyer an email.
+        pub notify_payer: bool,
+        /// The shipped items.
+        pub items: Vec<TrackedItem>,
+    }
+}
+
+payload! {
+    /// A shipped item.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct TrackedItem {
+        optional:
+        /// The name.
+        pub name: String,
+        /// The quantity.
+        pub quantity: String,
+        /// The stock keeping unit.
+        pub sku: String,
+        /// The page of the item.
+        pub url: String,
+        /// The image of the item.
+        pub image_url: String,
+    }
+}
+
+/// The shipment of an order.
+#[skip_serializing_none]
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct OrderTracker {
+    /// The id of the shipment.
+    pub id: String,
+    /// The status: `SHIPPED` or `CANCELLED`.
+    pub status: Option<String>,
+    /// The shipped items.
+    #[serde(default)]
+    pub items: Vec<TrackedItem>,
+    /// An array of related HATEOAS links.
+    #[serde(default)]
+    pub links: Vec<LinkDescription>,
 }

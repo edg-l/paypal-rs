@@ -1,38 +1,34 @@
 //! Calls an api that this crate does not cover, by implementing `Endpoint` for it.
 
 use color_eyre::Result;
-use paypal_rs::{common::PageQuery, Client, Endpoint, PaypalEnv};
-use serde::Deserialize;
+use paypal_rs::{Client, Endpoint, PaypalEnv};
+use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
-/// Lists the disputes of the account.
+/// Shows the profile of the account that the app belongs to.
 ///
-/// <https://developer.paypal.com/docs/api/customer-disputes/v1/#disputes_list>
-struct ListDisputes {
-    query: PageQuery,
+/// <https://developer.paypal.com/docs/api/identity/v1/#userinfo_get>
+struct ShowUserInfo;
+
+#[derive(Debug, Serialize)]
+struct Schema {
+    schema: &'static str,
 }
 
 #[derive(Debug, Deserialize)]
-struct DisputeList {
-    #[serde(default)]
-    items: Vec<Dispute>,
+struct UserInfo {
+    user_id: String,
 }
 
-#[derive(Debug, Deserialize)]
-struct Dispute {
-    dispute_id: String,
-    status: String,
-}
-
-impl Endpoint for ListDisputes {
-    type Query = PageQuery;
+impl Endpoint for ShowUserInfo {
+    type Query = Schema;
 
     type Body = ();
 
-    type Response = DisputeList;
+    type Response = UserInfo;
 
     fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Borrowed("/v1/customer/disputes")
+        Cow::Borrowed("/v1/identity/openidconnect/userinfo")
     }
 
     fn method(&self) -> reqwest::Method {
@@ -40,7 +36,7 @@ impl Endpoint for ListDisputes {
     }
 
     fn query(&self) -> Option<Self::Query> {
-        Some(self.query.clone())
+        Some(Schema { schema: "openid" })
     }
 }
 
@@ -55,10 +51,8 @@ async fn main() -> Result<()> {
         PaypalEnv::Sandbox,
     );
 
-    let query = PageQuery::new().page_size(10);
-    for dispute in client.execute(&ListDisputes { query }).await?.items {
-        println!("{}: {}", dispute.dispute_id, dispute.status);
-    }
+    let user = client.execute(&ShowUserInfo).await?;
+    println!("{}", user.user_id);
 
     Ok(())
 }

@@ -6,9 +6,9 @@ use reqwest::header::HeaderMap;
 
 use crate::endpoint::endpoint;
 use crate::{
+    Client,
     data::{common::*, webhooks::*},
     errors::WebhookError,
-    Client,
 };
 
 endpoint! {
@@ -159,5 +159,64 @@ impl Client {
             VerificationStatus::Success => Ok(event),
             _ => Err(WebhookError::InvalidSignature),
         }
+    }
+    /// Returns the event of a request to your webhook, after checking its signature with the certificate of PayPal.
+    ///
+    /// Does the same as [Client::verify_webhook] without a request to PayPal for each event. Only the certificate is
+    /// downloaded, once. Needs the feature `local-verify`.
+    ///
+    /// Can check the events of the webhook simulator too. Their webhook id is `WEBHOOK_ID`.
+    #[cfg(feature = "local-verify")]
+    pub async fn verify_webhook_locally(
+        &self,
+        webhook_id: impl ToString,
+        headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<WebhookEvent, WebhookError> {
+        let signature = WebhookSignature::from_request(webhook_id, headers, body)?;
+        let event = serde_json::from_slice(body).map_err(WebhookError::InvalidBody)?;
+        let certificate = self
+            .signing_certificate(&signature.cert_url)
+            .await?
+            .ok_or(WebhookError::InvalidSignature)?;
+        if signature.is_signed_by(&certificate, body) {
+            Ok(event)
+        } else {
+            Err(WebhookError::InvalidSignature)
+        }
+    }
+}
+
+#[cfg(feature = "local-verify")]
+impl WebhookSignature {
+    /// Returns whether the key of a certificate in the pem format made this signature.
+    ///
+    /// <https://developer.paypal.com/api/rest/webhooks/rest/#self-verification-method>
+    fn is_signed_by(&self, certificate: &[u8], body: &[u8]) -> bool {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        use ring::signature::{RSA_PKCS1_2048_8192_SHA256, UnparsedPublicKey};
+
+        let Ok(signature) = STANDARD.decode(&self.transmission_sig) else {
+            return false;
+        };
+        let Ok((_, pem)) = x509_parser::pem::parse_x509_pem(certificate) else {
+            return false;
+        };
+        let Ok(certificate) = pem.parse_x509() else {
+            return false;
+        };
+        let message = format!(
+            "{}|{}|{}|{}",
+            self.transmission_id,
+            self.transmission_time,
+            self.webhook_id,
+            crc32fast::hash(body)
+        );
+        let key = &certificate.public_key().subject_public_key.data;
+        self.auth_algo == "SHA256withRSA"
+            && certificate.validity().is_valid()
+            && UnparsedPublicKey::new(&RSA_PKCS1_2048_8192_SHA256, key)
+                .verify(message.as_bytes(), &signature)
+                .is_ok()
     }
 }

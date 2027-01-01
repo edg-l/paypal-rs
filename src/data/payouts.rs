@@ -1,6 +1,6 @@
 //! Paypal object definitions used by the payouts api.
 
-use crate::payload::{payload, IntoField};
+use crate::payload::{IntoField, payload};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 

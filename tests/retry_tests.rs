@@ -1,6 +1,6 @@
 mod common;
 
-use paypal_rs::{orders::*, webhooks::ListWebhooks, ResponseError};
+use paypal_rs::{ResponseError, orders::*, webhooks::ListWebhooks};
 use serde_json::json;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};

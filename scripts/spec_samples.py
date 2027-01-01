@@ -20,6 +20,7 @@ TYPES = {
         "PaymentSource": "payment_source",
         "PaymentSourceResponse": "payment_source_response",
         "Order": "order",
+        "OrderTrackerPayload": "order_tracker_request",
     },
     "invoicing_v2": {
         "invoices::InvoicePayload": "invoice",
@@ -29,6 +30,31 @@ TYPES = {
         "invoices::RefundDetail": "refund_detail",
         "invoices::CancelReason": "notification",
         "invoices::SendInvoicePayload": "notification",
+        "invoices::InvoiceSearch": "search_data",
+        "invoices::QrCodeParams": "qr_config",
+        "invoices::TemplatePayload": "template",
+        "invoices::InvoiceTemplate": "template",
+        "invoices::TemplateList": "templates",
+    },
+    "customer_disputes_v1": {
+        "disputes::DisputeList": "dispute_search",
+        "disputes::Dispute": "dispute",
+        "disputes::DisputeAction": "subsequent_action",
+        "disputes::Evidence": "evidence",
+        "disputes::OfferPayload": "make_offer",
+        "disputes::DenialPayload": "deny_offer",
+        "disputes::NotePayload": "accept_offer",
+        "disputes::AdjudicationPayload": "adjudicate",
+        "disputes::EvidenceRequest": "require_evidence",
+    },
+    "reporting_transactions_v1": {
+        "reports::TransactionReport": "search_response",
+        "reports::BalanceReport": "balances_response",
+    },
+    "shipping_shipment_tracking_v1": {
+        "tracking::AddedTrackers": "batch_tracker_collection",
+        "tracking::Tracker": "tracker",
+        "tracking::TrackerPayload": "tracker",
     },
     "payments_payment_v2": {
         "CapturePayload": "capture_request",
@@ -89,7 +115,7 @@ BY_NAME = {"currency_code": "EUR", "country_code": "ES", "percentage": "10.5"}
 
 
 # Optional in the specs, which mark hardly any field of a response as required, but part of every real response.
-ALWAYS = {"id", "status", "batch_header", "plan_id", "name", "event_type", "resource", "amount", "store_in_vault", "currency_code", "value", "items"}
+ALWAYS = {"id", "status", "batch_header", "plan_id", "name", "event_type", "resource", "amount", "store_in_vault", "currency_code", "value", "items", "dispute_id", "display_preference", "template_info", "detail", "hidden"}
 
 
 class Sampler:

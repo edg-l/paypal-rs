@@ -1,19 +1,19 @@
 //! The paypal api wrapper client, which holds the http request client.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{
-    header::{self, HeaderMap, HeaderValue},
     Method, StatusCode,
+    header::{self, HeaderMap, HeaderValue},
 };
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::Deserialize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::{
+    HeaderParams, LIVE_ENDPOINT, SANDBOX_ENDPOINT,
     endpoint::{Endpoint, PagedEndpoint},
     errors::{PaypalError, ResponseError},
-    HeaderParams, LIVE_ENDPOINT, SANDBOX_ENDPOINT,
 };
 
 /// Represents the access token returned by the OAuth2 authentication.
@@ -51,6 +51,14 @@ struct CachedToken {
     renew_at: Instant,
 }
 
+/// The last certificate that signed a webhook event.
+#[cfg(feature = "local-verify")]
+#[derive(Debug)]
+struct CachedCertificate {
+    url: String,
+    pem: Vec<u8>,
+}
+
 /// Represents a client used to interact with the paypal api.
 ///
 /// It logs in by itself on the first request, and again when the access token is about to expire.
@@ -69,6 +77,8 @@ pub struct Client {
     client_id: String,
     secret: Secret<String>,
     token: Arc<Mutex<Option<CachedToken>>>,
+    #[cfg(feature = "local-verify")]
+    certificate: Arc<Mutex<Option<CachedCertificate>>>,
 }
 
 /// A value that is left out of debug output.
@@ -130,6 +140,8 @@ impl Client {
             client_id,
             secret: Secret(secret),
             token: Arc::default(),
+            #[cfg(feature = "local-verify")]
+            certificate: Arc::default(),
         }
     }
 
@@ -141,7 +153,8 @@ impl Client {
     ) -> Result<reqwest::RequestBuilder, ResponseError> {
         let mut headers = HeaderMap::new();
 
-        headers.append(header::ACCEPT, "application/json".parse()?);
+        // The QR code of an invoice is a form. PayPal refuses the request if only json is accepted.
+        headers.append(header::ACCEPT, "application/json, multipart/form-data".parse()?);
 
         let token = self.get_access_token().await?;
         headers.append(header::AUTHORIZATION, format!("Bearer {}", token.access_token).parse()?);
@@ -186,7 +199,8 @@ impl Client {
             .header(header::ACCEPT, "application/json")
             .body("grant_type=client_credentials");
 
-        let token: AccessToken = self.send(request, true).await?;
+        let body = self.send(request, true).await?;
+        let token: AccessToken = serde_json::from_slice(&body).map_err(ResponseError::DecodeError)?;
         *cached = Some(CachedToken {
             token: Secret(token.clone()),
             renew_at: Instant::now() + Duration::from_secs(token.expires_in).saturating_sub(EXPIRY_MARGIN),
@@ -225,20 +239,17 @@ impl Client {
             request = request.json(&body);
         }
 
-        self.send(request, repeatable).await
+        let body = self.send(request, repeatable).await?;
+        E::read(&body).map_err(ResponseError::DecodeError)
     }
 
-    /// Sends the request, and repeats it after a network or server error if that is safe.
-    async fn send<T: DeserializeOwned>(
-        &self,
-        request: reqwest::RequestBuilder,
-        repeatable: bool,
-    ) -> Result<T, ResponseError> {
+    /// Returns the body of the response, and repeats the request after a network or server error if that is safe.
+    async fn send(&self, request: reqwest::RequestBuilder, repeatable: bool) -> Result<Vec<u8>, ResponseError> {
         let mut retries = if repeatable { self.max_retries } else { 0 };
         let mut wait = FIRST_WAIT;
         loop {
             let Some(attempt) = request.try_clone().filter(|_| retries > 0) else {
-                return decode(request.send().await?).await;
+                return read_body(request.send().await?).await;
             };
             match attempt.send().await {
                 Ok(res) if res.status() == StatusCode::TOO_MANY_REQUESTS || res.status().is_server_error() => {
@@ -246,11 +257,11 @@ impl Client {
                     let asked = asked.and_then(|value| value.to_str().ok()?.parse().ok());
                     let asked = asked.map_or(wait, Duration::from_secs);
                     if asked > LONGEST_WAIT {
-                        return decode(res).await;
+                        return read_body(res).await;
                     }
                     wait = wait.max(asked);
                 }
-                Ok(res) => match decode(res).await {
+                Ok(res) => match read_body(res).await {
                     // The connection broke while the body was on its way.
                     Err(ResponseError::HttpError(_)) => {}
                     result => return result,
@@ -262,6 +273,37 @@ impl Client {
             wait *= 2;
             retries -= 1;
         }
+    }
+
+    /// Returns the certificate that signed a webhook event, or `None` if it is not from PayPal.
+    #[cfg(feature = "local-verify")]
+    pub(crate) async fn signing_certificate(&self, url: &str) -> Result<Option<Vec<u8>>, ResponseError> {
+        // The address comes with the request, and anyone can host a certificate of their own.
+        let hosts = match &self.env {
+            PaypalEnv::Live => ["https://api.paypal.com", "https://api-m.paypal.com"],
+            PaypalEnv::Sandbox => ["https://api.sandbox.paypal.com", "https://api-m.sandbox.paypal.com"],
+            PaypalEnv::Mock(endpoint) => [endpoint.as_str(); 2],
+        };
+        let is_from_paypal = reqwest::Url::parse(url).is_ok_and(|parsed| {
+            parsed.as_str() == url
+                && parsed.path().starts_with("/v1/notifications/certs/")
+                && parsed.username().is_empty()
+                && hosts.iter().any(|host| parsed.origin().ascii_serialization() == *host)
+        });
+        if !is_from_paypal {
+            return Ok(None);
+        }
+
+        let mut cached = self.certificate.lock().await;
+        if let Some(cached) = cached.as_ref().filter(|cached| cached.url == url) {
+            return Ok(Some(cached.pem.clone()));
+        }
+        let pem = self.send(self.http.get(url), true).await?;
+        *cached = Some(CachedCertificate {
+            url: url.to_string(),
+            pem: pem.clone(),
+        });
+        Ok(Some(pem))
     }
 
     /// Executes the given endpoint for every page, and returns the items of all.
@@ -280,16 +322,13 @@ impl Client {
     where
         E: PagedEndpoint,
     {
-        let mut endpoint = endpoint.clone();
+        let mut next = Some(endpoint.clone().first_page());
         let mut all = Vec::new();
-        for page in 1.. {
-            endpoint.select_page(page);
-            let (items, total_pages) = E::into_items(self.execute(&endpoint).await?);
-            let was_last = items.is_empty() || total_pages.is_some_and(|total| i64::from(page) >= total);
+        while let Some(endpoint) = next {
+            let response = self.execute(&endpoint).await?;
+            let (items, following) = endpoint.next_page(response);
             all.extend(items);
-            if was_last {
-                break;
-            }
+            next = following;
         }
         Ok(all)
     }
@@ -303,28 +342,20 @@ impl Client {
     }
 }
 
-/// Reads the response as `T`, or as a [PaypalError] if its status is not a success.
-async fn decode<T: DeserializeOwned>(res: reqwest::Response) -> Result<T, ResponseError> {
+/// Returns the body, or the [PaypalError] in it if the status is not a success.
+async fn read_body(res: reqwest::Response) -> Result<Vec<u8>, ResponseError> {
     let status = res.status();
     let body = res.bytes().await?;
 
     if status.is_success() {
-        // The response type `()` holds nothing, and PayPal answers some of its endpoints with a body such as the id.
-        // An empty body is read as `null`, which is a `None` for the endpoints that only sometimes have a response.
-        let json: &[u8] = if size_of::<T>() == 0 || body.is_empty() {
-            b"null"
-        } else {
-            &body
-        };
-        serde_json::from_slice(json).map_err(ResponseError::DecodeError)
-    } else {
-        match serde_json::from_slice::<PaypalError>(&body) {
-            Ok(error) => Err(error.into()),
-            Err(_) => Err(ResponseError::UnexpectedResponse {
-                status,
-                body: String::from_utf8_lossy(&body).into_owned(),
-            }),
-        }
+        return Ok(body.into());
+    }
+    match serde_json::from_slice::<PaypalError>(&body) {
+        Ok(error) => Err(error.into()),
+        Err(_) => Err(ResponseError::UnexpectedResponse {
+            status,
+            body: String::from_utf8_lossy(&body).into_owned(),
+        }),
     }
 }
 

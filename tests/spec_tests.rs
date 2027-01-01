@@ -2,8 +2,10 @@
 //!
 //! `scripts/spec_samples.py` makes the samples from <https://github.com/paypal/paypal-rest-api-specifications>.
 
-use paypal_rs::{invoices, orders::*, payments::*, payouts::*, subscriptions::*, vault::*, webhooks::*};
-use serde::{de::DeserializeOwned, Serialize};
+use paypal_rs::{
+    disputes, invoices, orders::*, payments::*, payouts::*, reports, subscriptions::*, tracking, vault::*, webhooks::*,
+};
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 #[derive(serde::Deserialize)]
@@ -62,6 +64,26 @@ fn types_match_the_spec() {
             "invoices::RefundDetail" => round_trip::<invoices::RefundDetail>,
             "invoices::CancelReason" => round_trip::<invoices::CancelReason>,
             "invoices::SendInvoicePayload" => round_trip::<invoices::SendInvoicePayload>,
+            "OrderTrackerPayload" => round_trip::<OrderTrackerPayload>,
+            "invoices::InvoiceSearch" => round_trip::<invoices::InvoiceSearch>,
+            "invoices::QrCodeParams" => round_trip::<invoices::QrCodeParams>,
+            "invoices::TemplatePayload" => round_trip::<invoices::TemplatePayload>,
+            "invoices::InvoiceTemplate" => round_trip::<invoices::InvoiceTemplate>,
+            "invoices::TemplateList" => round_trip::<invoices::TemplateList>,
+            "disputes::DisputeList" => round_trip::<disputes::DisputeList>,
+            "disputes::Dispute" => round_trip::<disputes::Dispute>,
+            "disputes::DisputeAction" => round_trip::<disputes::DisputeAction>,
+            "disputes::Evidence" => round_trip::<disputes::Evidence>,
+            "disputes::OfferPayload" => round_trip::<disputes::OfferPayload>,
+            "disputes::DenialPayload" => round_trip::<disputes::DenialPayload>,
+            "disputes::NotePayload" => round_trip::<disputes::NotePayload>,
+            "disputes::AdjudicationPayload" => round_trip::<disputes::AdjudicationPayload>,
+            "disputes::EvidenceRequest" => round_trip::<disputes::EvidenceRequest>,
+            "reports::TransactionReport" => round_trip::<reports::TransactionReport>,
+            "reports::BalanceReport" => round_trip::<reports::BalanceReport>,
+            "tracking::AddedTrackers" => round_trip::<tracking::AddedTrackers>,
+            "tracking::Tracker" => round_trip::<tracking::Tracker>,
+            "tracking::TrackerPayload" => round_trip::<tracking::TrackerPayload>,
             "CapturePayload" => round_trip::<CapturePayload>,
             "RefundPayload" => round_trip::<RefundPayload>,
             "Authorization" => round_trip::<Authorization>,

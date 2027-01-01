@@ -1,7 +1,7 @@
 //! Creates an order in the sandbox, waits until the buyer approved it, and captures the payment.
 
 use color_eyre::Result;
-use paypal_rs::{orders::*, Client, PaypalEnv};
+use paypal_rs::{Client, PaypalEnv, orders::*};
 
 #[tokio::main]
 async fn main() -> Result<()> {

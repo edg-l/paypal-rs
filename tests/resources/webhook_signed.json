@@ -1,0 +1,1 @@
+{"id":"WH-1",  "event_type":"PAYMENT.CAPTURE.COMPLETED","resource_type":"capture","resource":{"id":"CAP1","status":"COMPLETED"}}

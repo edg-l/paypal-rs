@@ -1,6 +1,6 @@
 mod common;
 
-use paypal_rs::{webhooks::*, HeaderParams, ResponseError};
+use paypal_rs::{HeaderParams, ResponseError, webhooks::*};
 use reqwest::header::HeaderMap;
 use serde_json::json;
 use wiremock::matchers::{body_json, method, path};

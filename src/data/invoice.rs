@@ -29,16 +29,22 @@ pub enum PaymentTermType {
     /// The payment for the invoice is due on the date specified in the invoice.
     DueOnDateSpecified,
     /// The payment for the invoice is due in 10 days.
+    #[serde(rename = "NET_10")]
     Net10,
     /// The payment for the invoice is due in 15 days.
+    #[serde(rename = "NET_15")]
     Net15,
     /// The payment for the invoice is due in 30 days.
+    #[serde(rename = "NET_30")]
     Net30,
     /// The payment for the invoice is due in 45 days.
+    #[serde(rename = "NET_45")]
     Net45,
     /// The payment for the invoice is due in 60 days.
+    #[serde(rename = "NET_60")]
     Net60,
     /// The payment for the invoice is due in 90 days.
+    #[serde(rename = "NET_90")]
     Net90,
     /// The invoice has no payment due date.
     NoDueDate,
@@ -77,11 +83,11 @@ pub struct Metadata {
     /// The date and time when the resource was last edited
     pub last_update_time: Option<chrono::DateTime<chrono::Utc>>,
     /// The email address of the account that last edited the resource.
-    pub last_updated_by: Option<chrono::DateTime<chrono::Utc>>,
+    pub last_updated_by: Option<String>,
     /// The date and time when the resource was canceled
     pub cancel_time: Option<chrono::DateTime<chrono::Utc>>,
     /// The actor who canceled the resource.
-    pub cancelled_by: Option<chrono::DateTime<chrono::Utc>>,
+    pub cancelled_by: Option<String>,
     /// The date and time when the resource was first sent
     pub first_sent_time: Option<chrono::DateTime<chrono::Utc>>,
     /// The date and time when the resource was last sent
@@ -282,9 +288,9 @@ pub struct Item {
     /// The tax associated with the item. The tax amount is added to the item total. Value is from 0 to 100. Supports up to five decimal places.
     #[builder(default)]
     pub tax: Option<Tax>,
-    /// The date when the item or service was provided, in Internet date and time format.
+    /// The date when the item or service was provided.
     #[builder(default)]
-    pub item_date: Option<chrono::DateTime<chrono::Utc>>,
+    pub item_date: Option<chrono::NaiveDate>,
     /// Discount as a percent or amount at invoice level. The invoice discount amount is subtracted from the item total.
     #[builder(default)]
     pub discount: Option<Discount>,
@@ -445,9 +451,9 @@ pub struct PaymentDetail {
     /// The ID for a PayPal payment transaction. Required for the PAYPAL payment type.
     #[builder(default)]
     pub payment_id: Option<String>,
-    /// The date when the invoice was paid, in Internet date and time format.
+    /// The date when the invoice was paid.
     #[builder(default)]
-    pub payment_date: Option<chrono::DateTime<chrono::Utc>>,
+    pub payment_date: Option<chrono::NaiveDate>,
     /// The payment mode or method through which the invoicer can accept the payment.
     pub method: PaymentMethod,
     /// A note associated with an external cash or check payment.
@@ -485,9 +491,9 @@ pub struct RefundDetail {
     /// The ID for a PayPal payment transaction. Required for the PAYPAL payment type.
     #[builder(default)]
     pub refund_id: Option<String>,
-    /// The date when the invoice was refunded, in Internet date format.
+    /// The date when the invoice was refunded.
     #[builder(default)]
-    pub refund_date: Option<chrono::DateTime<chrono::Utc>>,
+    pub refund_date: Option<chrono::NaiveDate>,
     /// The amount to record as refunded. If you omit the amount, the total invoice paid amount is recorded as refunded.
     #[builder(default)]
     pub amount: Option<Money>,
@@ -511,6 +517,7 @@ pub struct Refunds {
 /// The status of the invoice
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum Status {
     ///  The invoice is in draft state. It is not yet sent to the payer.
     Draft,
@@ -536,6 +543,14 @@ pub enum Status {
     Unpaid,
     /// The invoicer is yet to receive the payment for the invoice. It is under pending review.
     PaymentPending,
+    /// PayPal cancelled the invoice.
+    AutoCancelled,
+    /// The invoice was paid outside of PayPal.
+    PaidExternal,
+    /// The invoice was refunded outside of PayPal.
+    RefundedExternal,
+    /// The invoice was shared with the payer as a link.
+    Shared,
 }
 
 /// An invoice payload
@@ -663,24 +678,6 @@ pub struct QRCodeParams {
     pub action: Option<String>,
 }
 
-/// Used to record a payment.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Default, Clone, Builder)]
-pub struct RecordPaymentPayload {
-    /// The payment id.
-    pub payment_id: Option<String>,
-    /// The payment date
-    pub payment_date: Option<chrono::DateTime<chrono::Utc>>,
-    /// The payment method.
-    pub method: PaymentMethod,
-    /// A note.
-    pub note: Option<String>,
-    /// The amount.
-    pub amount: Amount,
-    /// The shipping info.
-    pub shipping_info: Option<ContactInformation>,
-}
-
 /// Send Invoice Payload
 #[skip_serializing_none]
 #[derive(Debug, Serialize, Deserialize, Default, Builder, Clone)]
@@ -696,4 +693,18 @@ pub struct SendInvoicePayload {
     pub send_to_recipient: Option<bool>,
     /// The subject of the email that is sent as a notification to the recipient.
     pub subject: Option<String>,
+}
+
+/// The reference to a recorded payment.
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct PaymentReference {
+    /// The ID for the invoice payment.
+    pub payment_id: String,
+}
+
+/// The reference to a recorded refund.
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct RefundReference {
+    /// The ID for the invoice refund.
+    pub refund_id: String,
 }

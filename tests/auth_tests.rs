@@ -21,15 +21,37 @@ async fn test_auth() -> color_eyre::Result<()> {
     Mock::given(method("POST"))
         .and(path("/v1/oauth2/token"))
         .and(basic_auth("clientid", "secret"))
-        .and(header("Content-Type", "x-www-form-urlencoded"))
+        .and(header("Content-Type", "application/x-www-form-urlencoded"))
         .and(body_string("grant_type=client_credentials"))
         .respond_with(ResponseTemplate::new(200).set_body_json(&access_token))
+        .expect(1)
         .mount(&mock_server)
         .await;
 
-    let mut client = create_client(&mock_server.uri());
+    let client = create_client(&mock_server.uri());
 
-    client.get_access_token().await?;
+    let clone = client.clone();
+    let (first, second) = tokio::join!(client.get_access_token(), clone.get_access_token());
+    assert_eq!(first?.access_token, "TESTBEARERTOKEN");
+    assert_eq!(second?.access_token, "TESTBEARERTOKEN");
 
     Ok(())
+}
+
+#[tokio::test]
+async fn rejected_login_is_an_api_error() {
+    let mock_server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/oauth2/token"))
+        .respond_with(ResponseTemplate::new(401).set_body_json(serde_json::json!({
+            "error": "invalid_client",
+            "error_description": "Client Authentication failed"
+        })))
+        .mount(&mock_server)
+        .await;
+
+    let result = create_client(&mock_server.uri()).get_access_token().await;
+    assert!(
+        matches!(result, Err(paypal_rs::errors::ResponseError::ApiError(e)) if e.error.as_deref() == Some("invalid_client"))
+    );
 }

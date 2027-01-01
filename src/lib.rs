@@ -1,92 +1,4 @@
-//!
-//! [![Version](https://img.shields.io/crates/v/paypal-rs)](https://crates.io/crates/paypal-rs)
-//! [![Downloads](https://img.shields.io/crates/d/paypal-rs)](https://crates.io/crates/paypal-rs)
-//! [![License](https://img.shields.io/crates/l/paypal-rs)](https://crates.io/crates/paypal-rs)
-//! ![Rust](https://github.com/edg-l/paypal-rs/workflows/Rust/badge.svg)
-//! [![Docs](https://docs.rs/paypal-rs/badge.svg)](https://docs.rs/paypal-rs)
-//!
-//! A rust library that wraps the [paypal api](https://developer.paypal.com/docs/api) asynchronously in a strongly typed manner.
-//!
-//! If there is a missing endpoint that you need, you may try to implement the [Endpoint](endpoint::Endpoint) and pass it to [Client::execute](client::Client::execute)
-//!
-//! Currently in early development.
-//!
-
-//! ## Example
-//!
-//! ```no_run
-//! use paypal_rs::{
-//!     Client,
-//!     api::orders::*,
-//!     data::orders::*,
-//!     data::common::Currency,
-//!     PaypalEnv,
-//! };
-//!
-//! #[tokio::main]
-//! async fn main() {
-//!     dotenvy::dotenv().ok();
-//!     let clientid = std::env::var("PAYPAL_CLIENTID").unwrap();
-//!     let secret = std::env::var("PAYPAL_SECRET").unwrap();
-//!
-//!     let mut client = Client::new(clientid, secret, PaypalEnv::Sandbox);
-//!
-//!     client.get_access_token().await.unwrap();
-//!
-//!     let order = OrderPayloadBuilder::default()
-//!         .intent(Intent::Authorize)
-//!         .purchase_units(vec![PurchaseUnit::new(Amount::new(Currency::EUR, "10.0"))])
-//!         .build().unwrap();
-//!
-//!     let create_order = CreateOrder::new(order);
-//!    
-//!     let _order_created = client
-//!         .execute(&create_order).await.unwrap();
-//! }
-//! ```
-//!
-//! ## Testing
-//! You need the enviroment variables PAYPAL_CLIENTID and PAYPAL_SECRET to be set.
-//!
-//! `cargo test`
-//!
-//! ## Roadmap
-//!
-//! - [x] Orders API - 0.1.0
-//! - - [x] Create order
-//! - - [x] Update order
-//! - - [x] Show order details
-//! - - [x] Authorize payment for order
-//! - - [x] Capture payment for order
-//! - [x] Invoicing API - 0.2.0
-//! - - [x] Generate Invoice number
-//! - - [x] Create Draft Invoice
-//! - - [x] Show Invoice Details (Get Invoice)
-//! - - [x] List Invoices
-//! - - [x] Delete Invoice
-//! - - [x] Update Invoice
-//! - - [x] Cancel Invoice
-//! - - [x] Send Invoice
-//! - - [ ] Send Invoice Reminder
-//! - - [ ] List Templates
-//! - - [ ] Create Template
-//! - - [ ] Delete Template
-//! - - [ ] Fully Update Template
-//! - - [ ] Show Template Template
-//! - [ ] Payments API - 0.3.0
-//! - [ ] Tracking API - 0.4.0
-//! - [ ] Subscriptions API - 0.5.0
-//! - [ ] Identity API - 0.6.0
-//! - [ ] Disputes API - 0.7.0
-//! - [ ] Catalog Products API - 0.8.0
-//! - [ ] Partner Referrals API - 0.9.0
-//! - [ ] Payouts API - 0.10.0
-//! - [ ] Transaction Search API - 0.11.0
-//! - [ ] Referenced Payouts API - 0.12.0
-//! - [ ] Vault API - 0.13.0
-//! - [ ] Webhooks Management API - 0.14.0
-//! - [ ] Payment Experience Web Profiles API - 1.0.0
-
+#![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
@@ -142,7 +54,6 @@ pub struct Query {
     pub start_index: Option<i32>,
     /// The start date and time for the range to show in the response.
     pub start_time: Option<chrono::DateTime<chrono::Utc>>,
-    // TODO: Use https://github.com/samscott89/serde_qs
 }
 
 /// Represents the optional header values used on paypal requests.
@@ -162,33 +73,15 @@ pub struct HeaderParams {
     /// You can make these calls any number of times without concern that the server creates or completes an action on a resource more than once.
     /// You can retry calls that fail with network timeouts or the HTTP 500 status code. You can retry calls for as long as the server stores the ID.
     pub request_id: Option<String>,
-    /// The media type. Required for operations with a request body.
+    /// The media type. Defaults to `application/json`.
     pub content_type: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-struct AuthAssertionClaims {
-    pub iss: String,
-    pub payer_id: String,
 }
 
 #[cfg(test)]
 mod tests {
     use crate::countries::Country;
     use crate::data::common::Currency;
-    //use crate::Client;
-    //use std::env;
     use std::str::FromStr;
-
-    /*
-    pub async fn create_client() -> Client {
-        dotenvy::dotenv().ok();
-        let clientid = env::var("PAYPAL_CLIENTID").unwrap();
-        let secret = env::var("PAYPAL_SECRET").unwrap();
-
-        Client::new(clientid, secret, crate::PaypalEnv::Sandbox)
-    }
-    */
 
     #[test]
     fn test_currency() {

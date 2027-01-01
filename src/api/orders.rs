@@ -8,7 +8,7 @@ use derive_builder::Builder;
 use serde::Serialize;
 
 use crate::{
-    data::orders::{Order, OrderPayload},
+    data::orders::{Order, OrderPayload, PatchOperation},
     endpoint::Endpoint,
 };
 
@@ -185,76 +185,42 @@ impl Endpoint for AuthorizeOrder {
         Some(self.body.clone())
     }
 }
-/*
-#[cfg(test)]
-mod tests {
-    use crate::data::common::Currency;
-    use crate::HeaderParams;
-    use crate::{api::orders::*, data::orders::*, tests::create_client};
 
-    #[tokio::test]
-    async fn test_order() -> color_eyre::Result<()> {
-        let mut client = create_client().await;
-        client.get_access_token().await.expect("get access token error");
+/// Updates an order with a `CREATED` or `APPROVED` status. You cannot update an order with the `COMPLETED` status.
+#[derive(Debug, Clone)]
+pub struct UpdateOrder {
+    /// The order id.
+    pub order_id: String,
+    /// The changes to make.
+    pub operations: Vec<PatchOperation>,
+}
 
-        let order = OrderPayloadBuilder::default()
-            .intent(Intent::Authorize)
-            .purchase_units(vec![PurchaseUnit::new(Amount::new(Currency::EUR, "10.0"))])
-            .build()?;
-
-        let ref_id = format!(
-            "TEST-{:?}",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_secs()
-        );
-
-        let create_order = CreateOrder::new(order);
-
-        let order_created = client
-            .execute_ext(
-                &create_order,
-                HeaderParams {
-                    request_id: Some(ref_id.clone()),
-                    ..Default::default()
-                },
-            )
-            .await;
-
-        assert!(order_created.is_ok());
-
-        let order_created = order_created?;
-
-        assert_ne!(order_created.id, "");
-        assert_eq!(order_created.status, OrderStatus::Created);
-        assert_eq!(order_created.links.len(), 4);
-
-        let show_order = ShowOrderDetails::new(&order_created.id);
-
-        let show_order_result = client
-            .execute_ext(
-                &show_order,
-                HeaderParams {
-                    request_id: Some(ref_id.clone()),
-                    ..Default::default()
-                },
-            )
-            .await;
-
-        assert!(show_order_result.is_ok());
-
-        let show_order_result = show_order_result?;
-
-        assert_eq!(order_created.id, show_order_result.id);
-        assert_eq!(order_created.status, show_order_result.status);
-
-        let authorize_order = AuthorizeOrder::new(&show_order_result.id);
-
-        let res = client.execute(&authorize_order).await;
-        assert!(res.is_err()); // Fails with ORDER_NOT_APPROVED
-
-        Ok(())
+impl UpdateOrder {
+    /// New constructor.
+    pub fn new(order_id: impl ToString, operations: Vec<PatchOperation>) -> Self {
+        Self {
+            order_id: order_id.to_string(),
+            operations,
+        }
     }
 }
-*/
+
+impl Endpoint for UpdateOrder {
+    type Query = ();
+
+    type Body = Vec<PatchOperation>;
+
+    type Response = ();
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        Cow::Owned(format!("/v2/checkout/orders/{}", self.order_id))
+    }
+
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::PATCH
+    }
+
+    fn body(&self) -> Option<Self::Body> {
+        Some(self.operations.clone())
+    }
+}

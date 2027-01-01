@@ -11,15 +11,19 @@ env:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
+    strategy:
+      matrix:
+        features: [ "", "--no-default-features --features rustls" ]
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     - name: Check format
       run: cargo fmt --all --check
-    - name: Build
-      run: cargo build --all-targets --verbose
+    - name: Clippy
+      run: cargo clippy --all-targets ${{ matrix.features }} -- -D warnings
     - name: Run tests
-      run: cargo test --verbose
-
+      run: cargo test ${{ matrix.features }}
+    - name: Docs
+      run: cargo doc --no-deps ${{ matrix.features }}
+      env:
+        RUSTDOCFLAGS: -D warnings

@@ -1,3 +1,5 @@
+//! Creates an invoice in the sandbox and sends it.
+
 use color_eyre::Result;
 use paypal_rs::data::invoice::*;
 use paypal_rs::{api::invoice::*, data::common::Money, PaypalEnv};
@@ -11,8 +13,7 @@ async fn main() -> Result<()> {
     let clientid = std::env::var("PAYPAL_CLIENTID")?;
     let secret = std::env::var("PAYPAL_SECRET")?;
 
-    let mut client = Client::new(clientid, secret, PaypalEnv::Sandbox);
-    client.get_access_token().await?;
+    let client = Client::new(clientid, secret, PaypalEnv::Sandbox);
 
     let payload = InvoicePayloadBuilder::default()
         .detail(InvoiceDetailBuilder::default().currency_code(Currency::EUR).build()?)
@@ -33,9 +34,13 @@ async fn main() -> Result<()> {
 
     let invoice = CreateDraftInvoice::new(payload);
 
-    let res = client.execute(&invoice).await?;
+    let invoice = client.execute(&invoice).await?;
+    println!("Created the draft {}", invoice.id);
 
-    println!("{:#?}", res);
+    let link = client
+        .execute(&SendInvoice::new(&invoice.id, SendInvoicePayload::default()))
+        .await?;
+    println!("Sent it: {}", link.href);
 
     Ok(())
 }

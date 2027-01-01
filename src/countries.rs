@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 /// IS0-3166-1 country codes
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum Country {
     /// ALBANIA
     AL,
@@ -390,6 +390,7 @@ pub enum Country {
     /// UNITED KINGDOM
     GB,
     /// UNITED STATES
+    #[default]
     US,
     /// URUGUAY
     UY,
@@ -409,12 +410,6 @@ pub enum Country {
     ZM,
     /// ZIMBABWE
     ZW,
-}
-
-impl Default for Country {
-    fn default() -> Self {
-        Self::US
-    }
 }
 
 impl std::fmt::Display for Country {

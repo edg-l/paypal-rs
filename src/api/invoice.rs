@@ -13,7 +13,11 @@ use serde::Serialize;
 
 use crate::{
     data::{
-        invoice::{CancelReason, Invoice, InvoiceList, InvoicePayload, SendInvoicePayload},
+        common::LinkDescription,
+        invoice::{
+            CancelReason, Invoice, InvoiceList, InvoicePayload, PaymentDetail, PaymentReference, RefundDetail,
+            RefundReference, SendInvoicePayload,
+        },
         orders::InvoiceNumber,
     },
     endpoint::Endpoint,
@@ -287,6 +291,8 @@ impl Endpoint for CancelInvoice {
 }
 
 /// Sends or schedules an invoice, by ID, to be sent to a customer.
+///
+/// Returns a link to the sent invoice.
 #[derive(Debug, Clone)]
 pub struct SendInvoice {
     /// The invoice id.
@@ -310,7 +316,7 @@ impl Endpoint for SendInvoice {
 
     type Body = SendInvoicePayload;
 
-    type Response = ();
+    type Response = LinkDescription;
 
     fn relative_path(&self) -> Cow<'_, str> {
         Cow::Owned(format!("/v2/invoicing/invoices/{}/send", self.invoice_id))
@@ -325,113 +331,199 @@ impl Endpoint for SendInvoice {
     }
 }
 
-/*
+/// Sends a reminder to the payer about an invoice, by ID.
+#[derive(Debug, Clone)]
+pub struct RemindInvoice {
+    /// The invoice id.
+    pub invoice_id: String,
+    /// The payload.
+    pub payload: SendInvoicePayload,
+}
 
-impl super::Client {
-
-    /// Generate a QR code
-    pub async fn generate_qr_code(
-        &mut self,
-        invoice_id: &str,
-        params: QRCodeParams,
-        header_params: HeaderParams,
-    ) -> Result<Bytes, ResponseError> {
-        let build = self
-            .setup_headers(
-                self.client.post(
-                    format!(
-                        "{}/v2/invoicing/invoices/{}/generate-qr-code",
-                        self.endpoint(),
-                        invoice_id
-                    )
-                    .as_str(),
-                ),
-                header_params,
-            )
-            .await;
-
-        let res = build.json(&params).send().await?;
-
-        if res.status().is_success() {
-            let b = res.bytes().await?;
-            Ok(b)
-        } else {
-            Err(res.json::<PaypalError>().await?.into())
+impl RemindInvoice {
+    /// New constructor.
+    pub fn new(invoice_id: impl ToString, payload: SendInvoicePayload) -> Self {
+        Self {
+            invoice_id: invoice_id.to_string(),
+            payload,
         }
     }
+}
 
-    /// Records a payment for the invoice. If no payment is due, the invoice is marked as PAID. Otherwise, the invoice is marked as PARTIALLY PAID.
-    pub async fn record_invoice_payment(
-        &mut self,
-        invoice_id: &str,
-        payload: RecordPaymentPayload,
-        header_params: crate::HeaderParams,
-    ) -> Result<String, ResponseError> {
-        let build = self
-            .setup_headers(
-                self.client
-                    .post(format!("{}/v2/invoicing/invoices/{}/payments", self.endpoint(), invoice_id).as_str()),
-                header_params,
-            )
-            .await;
+impl Endpoint for RemindInvoice {
+    type Query = ();
 
-        let res = build.json(&payload).send().await?;
+    type Body = SendInvoicePayload;
 
-        if res.status().is_success() {
-            let x = res.json::<HashMap<String, String>>().await?;
-            Ok(x.get("payment_id").unwrap().to_owned())
-        } else {
-            Err(res.json::<PaypalError>().await?.into())
+    type Response = ();
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        Cow::Owned(format!("/v2/invoicing/invoices/{}/remind", self.invoice_id))
+    }
+
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::POST
+    }
+
+    fn body(&self) -> Option<Self::Body> {
+        Some(self.payload.clone())
+    }
+}
+
+/// Records a payment for the invoice.
+///
+/// If no payment is due, the invoice is marked as PAID. Otherwise, the invoice is marked as PARTIALLY PAID.
+#[derive(Debug, Clone)]
+pub struct RecordInvoicePayment {
+    /// The invoice id.
+    pub invoice_id: String,
+    /// The payload.
+    pub payload: PaymentDetail,
+}
+
+impl RecordInvoicePayment {
+    /// New constructor.
+    pub fn new(invoice_id: impl ToString, payload: PaymentDetail) -> Self {
+        Self {
+            invoice_id: invoice_id.to_string(),
+            payload,
         }
     }
-
-    // TODO: https://developer.paypal.com/docs/api/invoicing/v2/#invoices_payments-delete
 }
-*/
 
-/*
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::data::common::*;
-    use crate::data::invoice::*;
-    use crate::Client;
+impl Endpoint for RecordInvoicePayment {
+    type Query = ();
 
-    async fn create_client() -> Client {
-        dotenvy::dotenv().ok();
-        let clientid = std::env::var("PAYPAL_CLIENTID").unwrap();
-        let secret = std::env::var("PAYPAL_SECRET").unwrap();
+    type Body = PaymentDetail;
 
-        let mut client = Client::new(clientid, secret, crate::PaypalEnv::Sandbox);
-        client.get_access_token().await.unwrap();
-        client
+    type Response = PaymentReference;
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        Cow::Owned(format!("/v2/invoicing/invoices/{}/payments", self.invoice_id))
     }
 
-    #[tokio::test]
-    async fn test_invoice_create_cancel() -> color_eyre::Result<()> {
-        let client = create_client().await;
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::POST
+    }
 
-        let payload = InvoicePayloadBuilder::default()
-            .detail(InvoiceDetailBuilder::default().currency_code(Currency::EUR).build()?)
-            .invoicer(
-                InvoicerInfoBuilder::default()
-                    .name(NameBuilder::default().full_name("Test Person").build()?)
-                    .build()?,
-            )
-            .items(vec![ItemBuilder::default()
-                .name("Some name")
-                .unit_amount(Money {
-                    currency_code: Currency::EUR,
-                    value: "10.0".to_string(),
-                })
-                .quantity("1")
-                .build()?])
-            .build()?;
-
-        let invoice = CreateDraftInvoice::new(payload);
-
-        let _res = client.execute(&invoice).await?;
-        Ok(())
+    fn body(&self) -> Option<Self::Body> {
+        Some(self.payload.clone())
     }
 }
-*/
+
+/// Deletes an external payment that was recorded for an invoice.
+#[derive(Debug, Clone)]
+pub struct DeleteInvoicePayment {
+    /// The invoice id.
+    pub invoice_id: String,
+    /// The id of the payment or refund that was recorded.
+    pub transaction_id: String,
+}
+
+impl DeleteInvoicePayment {
+    /// New constructor.
+    pub fn new(invoice_id: impl ToString, transaction_id: impl ToString) -> Self {
+        Self {
+            invoice_id: invoice_id.to_string(),
+            transaction_id: transaction_id.to_string(),
+        }
+    }
+}
+
+impl Endpoint for DeleteInvoicePayment {
+    type Query = ();
+
+    type Body = ();
+
+    type Response = ();
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        Cow::Owned(format!(
+            "/v2/invoicing/invoices/{}/payments/{}",
+            self.invoice_id, self.transaction_id
+        ))
+    }
+
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::DELETE
+    }
+}
+
+/// Records a refund for the invoice.
+///
+/// If all payments are refunded, the invoice is marked as REFUNDED. Otherwise, the invoice is marked as PARTIALLY REFUNDED.
+#[derive(Debug, Clone)]
+pub struct RecordInvoiceRefund {
+    /// The invoice id.
+    pub invoice_id: String,
+    /// The payload.
+    pub payload: RefundDetail,
+}
+
+impl RecordInvoiceRefund {
+    /// New constructor.
+    pub fn new(invoice_id: impl ToString, payload: RefundDetail) -> Self {
+        Self {
+            invoice_id: invoice_id.to_string(),
+            payload,
+        }
+    }
+}
+
+impl Endpoint for RecordInvoiceRefund {
+    type Query = ();
+
+    type Body = RefundDetail;
+
+    type Response = RefundReference;
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        Cow::Owned(format!("/v2/invoicing/invoices/{}/refunds", self.invoice_id))
+    }
+
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::POST
+    }
+
+    fn body(&self) -> Option<Self::Body> {
+        Some(self.payload.clone())
+    }
+}
+
+/// Deletes an external refund that was recorded for an invoice.
+#[derive(Debug, Clone)]
+pub struct DeleteInvoiceRefund {
+    /// The invoice id.
+    pub invoice_id: String,
+    /// The id of the payment or refund that was recorded.
+    pub transaction_id: String,
+}
+
+impl DeleteInvoiceRefund {
+    /// New constructor.
+    pub fn new(invoice_id: impl ToString, transaction_id: impl ToString) -> Self {
+        Self {
+            invoice_id: invoice_id.to_string(),
+            transaction_id: transaction_id.to_string(),
+        }
+    }
+}
+
+impl Endpoint for DeleteInvoiceRefund {
+    type Query = ();
+
+    type Body = ();
+
+    type Response = ();
+
+    fn relative_path(&self) -> Cow<'_, str> {
+        Cow::Owned(format!(
+            "/v2/invoicing/invoices/{}/refunds/{}",
+            self.invoice_id, self.transaction_id
+        ))
+    }
+
+    fn method(&self) -> reqwest::Method {
+        reqwest::Method::DELETE
+    }
+}

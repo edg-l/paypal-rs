@@ -25,7 +25,7 @@ async fn test_create_order() -> color_eyre::Result<()> {
     Mock::given(method("POST"))
         .and(path("/v1/oauth2/token"))
         .and(basic_auth("clientid", "secret"))
-        .and(header("Content-Type", "x-www-form-urlencoded"))
+        .and(header("Content-Type", "application/x-www-form-urlencoded"))
         .and(body_string("grant_type=client_credentials"))
         .respond_with(ResponseTemplate::new(200).set_body_json(&access_token))
         .mount(&mock_server)
@@ -42,9 +42,7 @@ async fn test_create_order() -> color_eyre::Result<()> {
         .mount(&mock_server)
         .await;
 
-    let mut client = create_client(&mock_server.uri());
-
-    client.get_access_token().await?;
+    let client = create_client(&mock_server.uri());
 
     let order = OrderPayloadBuilder::default()
         .intent(Intent::Authorize)
@@ -88,78 +86,10 @@ async fn test_create_order() -> color_eyre::Result<()> {
         )
         .build()?;
 
-    let _create_order = CreateOrder::new(order);
+    let order = client.execute(&CreateOrder::new(order)).await?;
+    assert_eq!(order.status, OrderStatus::Completed);
+    let authorization = order.authorizations().next().unwrap();
+    assert_eq!(authorization.id, "0AW2184448108334S");
 
     Ok(())
 }
-
-/*
-
-#[tokio::test]
-async fn test_order2() -> anyhow::Result<()> {
-    let mock_server = MockServer::start().await;
-
-
-    let mut client = create_client(&mock_server.uri());
-    client.get_access_token().await?;
-
-
-    let order = OrderPayloadBuilder::default()
-        .intent(Intent::Authorize)
-        .purchase_units(vec![PurchaseUnit::new(Amount::new(Currency::EUR, "10.0"))])
-        .build()?;
-
-    let ref_id = format!(
-        "TEST-{:?}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs()
-    );
-
-    let create_order = CreateOrder::new(order);
-
-    let order_created = client
-        .execute_ext(
-            &create_order,
-            HeaderParams {
-                request_id: Some(ref_id.clone()),
-                ..Default::default()
-            },
-        )
-        .await;
-
-    assert!(order_created.is_ok());
-
-    let order_created = order_created?;
-
-    assert_ne!(order_created.id, "");
-    assert_eq!(order_created.status, OrderStatus::Created);
-    assert_eq!(order_created.links.len(), 4);
-
-    let show_order = ShowOrderDetails::new(&order_created.id);
-
-    let show_order_result = client
-        .execute_ext(
-            &show_order,
-            HeaderParams {
-                request_id: Some(ref_id.clone()),
-                ..Default::default()
-            },
-        )
-        .await;
-
-    assert!(show_order_result.is_ok());
-
-    let show_order_result = show_order_result?;
-
-    assert_eq!(order_created.id, show_order_result.id);
-    assert_eq!(order_created.status, show_order_result.status);
-
-    let authorize_order = AuthorizeOrder::new(&show_order_result.id);
-
-    let res = client.execute(&authorize_order).await;
-    assert!(res.is_err()); // Fails with ORDER_NOT_APPROVED
-
-    Ok(())
-} */

@@ -1,15 +1,16 @@
 //! The paypal api wrapper client, which holds the http request client.
 
-use base64::Engine;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use reqwest::header::{self, HeaderMap};
-use serde::Deserialize;
-use std::time::Duration;
-use std::time::Instant;
+use serde::{de::DeserializeOwned, Deserialize};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::Mutex;
 
 use crate::{
     endpoint::Endpoint,
     errors::{PaypalError, ResponseError},
-    AuthAssertionClaims, HeaderParams, LIVE_ENDPOINT, SANDBOX_ENDPOINT,
+    HeaderParams, LIVE_ENDPOINT, SANDBOX_ENDPOINT,
 };
 
 /// Represents the access token returned by the OAuth2 authentication.
@@ -31,28 +32,40 @@ pub struct AccessToken {
     pub nonce: String,
 }
 
-/// Stores OAuth2 information.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Auth {
-    /// Your client id.
-    pub client_id: String,
-    /// The secret.
-    pub secret: String,
-    /// The access token returned by oauth2 authentication.
-    pub access_token: Option<AccessToken>,
-    /// Used to check when the token expires.
-    pub expires: Option<(Instant, Duration)>,
+/// The time before its expiry at which a token is replaced, to not have it expire during a request.
+const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
+
+/// An access token and the moment from which it is no longer used.
+#[derive(Debug)]
+struct CachedToken {
+    token: AccessToken,
+    renew_at: Instant,
 }
 
 /// Represents a client used to interact with the paypal api.
+///
+/// It logs in by itself on the first request, and again when the access token is about to expire.
+///
+/// Clones are cheap and share the access token, which lets one client serve a whole application.
 #[derive(Debug, Clone)]
 pub struct Client {
-    /// Internal http client
-    pub(crate) client: reqwest::Client,
+    /// The http client that makes the requests. Replace it to set a timeout or a proxy.
+    pub http: reqwest::Client,
     /// Whether you are or not in a sandbox enviroment.
     pub env: PaypalEnv,
-    /// Api Auth information
-    pub auth: Auth,
+    client_id: String,
+    secret: Secret,
+    token: Arc<Mutex<Option<CachedToken>>>,
+}
+
+/// A client secret, which is left out of debug output.
+#[derive(Clone)]
+struct Secret(String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
 }
 
 /// The paypal api environment.
@@ -84,37 +97,25 @@ impl PaypalEnv {
 }
 
 impl Client {
-    /// Returns a new client, you must get_access_token afterwards to interact with the api.
+    /// Returns a new client.
     ///
     /// # Examples
     ///
     /// ```no_run
     /// use paypal_rs::{Client, PaypalEnv};
     ///
-    /// #[tokio::main]
-    /// async fn main() {
-    ///     # dotenvy::dotenv().ok();
-    ///     let clientid = std::env::var("PAYPAL_CLIENTID").unwrap();
-    ///     let secret = std::env::var("PAYPAL_SECRET").unwrap();
+    /// let clientid = std::env::var("PAYPAL_CLIENTID").unwrap();
+    /// let secret = std::env::var("PAYPAL_SECRET").unwrap();
     ///
-    ///     let mut client = Client::new(
-    ///         clientid,
-    ///         secret,
-    ///         PaypalEnv::Sandbox,
-    ///     );
-    ///     client.get_access_token().await.unwrap();
-    /// }
+    /// let client = Client::new(clientid, secret, PaypalEnv::Sandbox);
     /// ```
     pub fn new(client_id: String, secret: String, env: PaypalEnv) -> Client {
         Client {
-            client: reqwest::Client::new(),
+            http: reqwest::Client::new(),
             env,
-            auth: Auth {
-                client_id,
-                secret,
-                access_token: None,
-                expires: None,
-            },
+            client_id,
+            secret: Secret(secret),
+            token: Arc::default(),
         }
     }
 
@@ -128,27 +129,15 @@ impl Client {
 
         headers.append(header::ACCEPT, "application/json".parse().unwrap());
 
-        if let Some(token) = &self.auth.access_token {
-            headers.append(
-                header::AUTHORIZATION,
-                format!("Bearer {}", token.access_token).parse().unwrap(),
-            );
-        }
+        let token = self.get_access_token().await?;
+        headers.append(
+            header::AUTHORIZATION,
+            format!("Bearer {}", token.access_token).parse().unwrap(),
+        );
 
         if let Some(merchant_payer_id) = header_params.merchant_payer_id {
-            let claims = AuthAssertionClaims {
-                iss: self.auth.client_id.clone(),
-                payer_id: merchant_payer_id,
-            };
-            let jwt_header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-            let token = jsonwebtoken::encode(
-                &jwt_header,
-                &claims,
-                &jsonwebtoken::EncodingKey::from_secret(self.auth.secret.as_ref()),
-            )
-            .unwrap();
-            let encoded_token = base64::engine::general_purpose::STANDARD_NO_PAD.encode(token);
-            headers.append("PayPal-Auth-Assertion", encoded_token.parse().unwrap());
+            let assertion = auth_assertion(&self.client_id, &merchant_payer_id);
+            headers.append("PayPal-Auth-Assertion", assertion.parse().unwrap());
         }
 
         if let Some(client_metadata_id) = header_params.client_metadata_id {
@@ -165,48 +154,39 @@ impl Client {
 
         headers.append("Prefer", "return=representation".parse().unwrap());
 
-        if let Some(content_type) = header_params.content_type {
-            headers.append(header::CONTENT_TYPE, content_type.parse().unwrap());
-        }
+        let content_type = header_params.content_type.as_deref().unwrap_or("application/json");
+        headers.append(header::CONTENT_TYPE, content_type.parse().unwrap());
 
         Ok(builder.headers(headers))
     }
 
-    /// Gets a access token used in all the api calls and saves it.
-    pub async fn get_access_token(&mut self) -> Result<(), ResponseError> {
-        if !self.access_token_expired() {
-            return Ok(());
+    /// Returns the current access token, and logs in first if there is none or it is about to expire.
+    ///
+    /// [Client::execute] calls this by itself. Use it to check the credentials early,
+    /// or to make a request that this crate does not cover.
+    pub async fn get_access_token(&self) -> Result<AccessToken, ResponseError> {
+        // The lock is held during the login so that concurrent requests wait for it instead of each making their own.
+        let mut cached = self.token.lock().await;
+        if let Some(cached) = cached.as_ref().filter(|cached| Instant::now() < cached.renew_at) {
+            return Ok(cached.token.clone());
         }
+
         let res = self
-            .client
+            .http
             .post(self.env.make_url("/v1/oauth2/token"))
-            .basic_auth(&self.auth.client_id, Some(&self.auth.secret))
-            .header("Content-Type", "x-www-form-urlencoded")
-            .header("Accept", "application/json")
+            .basic_auth(&self.client_id, Some(&self.secret.0))
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(header::ACCEPT, "application/json")
             .body("grant_type=client_credentials")
             .send()
-            .await
-            .map_err(ResponseError::HttpError)?;
+            .await?;
 
-        if res.status().is_success() {
-            let token = res.json::<AccessToken>().await.map_err(ResponseError::HttpError)?;
-            self.auth.expires = Some((Instant::now(), Duration::new(token.expires_in, 0)));
-            self.auth.access_token = Some(token);
-            Ok(())
-        } else {
-            Err(ResponseError::ApiError(
-                res.json::<PaypalError>().await.map_err(ResponseError::HttpError)?,
-            ))
-        }
-    }
-
-    /// Checks if the access token expired.
-    pub fn access_token_expired(&self) -> bool {
-        if let Some(expires) = self.auth.expires {
-            expires.0.elapsed() >= expires.1
-        } else {
-            true
-        }
+        let token: AccessToken = decode(res).await?;
+        *cached = Some(CachedToken {
+            token: token.clone(),
+            renew_at: Instant::now() + Duration::from_secs(token.expires_in).saturating_sub(EXPIRY_MARGIN),
+        });
+        Ok(token)
     }
 
     /// Executes the given endpoint with the given headers.
@@ -226,36 +206,50 @@ impl Client {
             }
         }
 
-        let mut request = self.client.request(endpoint.method(), url);
+        let mut request = self.http.request(endpoint.method(), url);
         request = self.setup_headers(request, headers).await?;
 
         if let Some(body) = endpoint.body() {
             request = request.json(&body);
         }
 
-        let res = request.send().await?;
-
-        if res.status().is_success() {
-            // code to debug responses when parse fails.
-            //let resp_text = res.text().await?;
-            //dbg!(&resp_text);
-            //let mut f = std::fs::File::create("output.txt").unwrap();
-            //f.write_all(resp_text.as_bytes()).ok();
-            //let response_body: E::Response = serde_json::from_str(&resp_text).unwrap();
-            let response_body = res.json::<E::Response>().await?;
-            Ok(response_body)
-        } else {
-            Err(ResponseError::ApiError(res.json::<PaypalError>().await?))
-        }
+        decode(request.send().await?).await
     }
 
-    /// Executes the given endpoints with the default headers.
-    ///
-    /// You must remember to call [Client::get_access_token] first or this may fail due to not being authed.
+    /// Executes the given endpoint with the default headers.
     pub async fn execute<E>(&self, endpoint: &E) -> Result<E::Response, ResponseError>
     where
         E: Endpoint,
     {
         self.execute_ext(endpoint, HeaderParams::default()).await
     }
+}
+
+/// Reads the response as `T`, or as a [PaypalError] if its status is not a success.
+async fn decode<T: DeserializeOwned>(res: reqwest::Response) -> Result<T, ResponseError> {
+    let status = res.status();
+    let body = res.bytes().await?;
+
+    if status.is_success() {
+        // Endpoints that answer 204 No Content have a response type that deserializes from `null`.
+        let json: &[u8] = if body.is_empty() { b"null" } else { &body };
+        serde_json::from_slice(json).map_err(ResponseError::DecodeError)
+    } else {
+        match serde_json::from_slice::<PaypalError>(&body) {
+            Ok(error) => Err(error.into()),
+            Err(_) => Err(ResponseError::UnexpectedResponse {
+                status,
+                body: String::from_utf8_lossy(&body).into_owned(),
+            }),
+        }
+    }
+}
+
+/// Returns the unsigned JWT with which a partner acts on behalf of a merchant.
+///
+/// <https://developer.paypal.com/api/rest/requests/#paypal-auth-assertion>
+fn auth_assertion(client_id: &str, merchant_payer_id: &str) -> String {
+    let claims = serde_json::json!({ "iss": client_id, "payer_id": merchant_payer_id });
+    let encode = |part: &str| URL_SAFE_NO_PAD.encode(part);
+    format!("{}.{}.", encode(r#"{"alg":"none"}"#), encode(&claims.to_string()))
 }

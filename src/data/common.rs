@@ -89,6 +89,14 @@ macro_rules! impl_money {
 }
 
 impl Money {
+    /// Creates an amount of money in the given currency.
+    pub fn new(currency_code: Currency, value: impl ToString) -> Self {
+        Self {
+            currency_code,
+            value: value.to_string(),
+        }
+    }
+
     impl_money!(eur, Currency::EUR);
     impl_money!(usd, Currency::USD);
     impl_money!(brl, Currency::BRL);
@@ -124,7 +132,7 @@ pub struct LinkDescription {
 }
 
 /// ISO-4217 currency codes.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Default)]
 pub enum Currency {
     /// Australian dollar
     AUD,
@@ -139,6 +147,7 @@ pub enum Currency {
     /// Danish krone
     DKK,
     /// Euro
+    #[default]
     EUR,
     /// Hong Kong dollar
     HKD,
@@ -178,12 +187,6 @@ pub enum Currency {
     THB,
     /// United States dollar
     USD,
-}
-
-impl Default for Currency {
-    fn default() -> Self {
-        Self::EUR
-    }
 }
 
 impl std::fmt::Display for Currency {
@@ -230,15 +233,18 @@ impl FromStr for Currency {
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
 pub struct AuthorizationStatusDetails {
     /// The reason why the authorized status is PENDING.
-    pub reason: AuthorizationStatusDetailsReason,
+    pub reason: Option<AuthorizationStatusDetailsReason>,
 }
 
 /// Authorization status reason.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum AuthorizationStatusDetailsReason {
     /// Authorization is pending manual review.
     PendingReview,
+    /// The risk fraud filters declined the payment.
+    DeclinedByRiskFraudFilters,
 }
 
 /// Indicates whether the transaction is eligible for seller protection.
@@ -269,5 +275,6 @@ pub struct SellerProtection {
     /// Indicates whether the transaction is eligible for seller protection.
     pub status: SellerProtectionStatus,
     /// An array of conditions that are covered for the transaction.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dispute_categories: Vec<DisputeCategory>,
 }

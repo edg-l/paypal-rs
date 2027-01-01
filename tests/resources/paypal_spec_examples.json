@@ -1,0 +1,1558 @@
+[
+  {
+    "path": "/v2/checkout/orders",
+    "name": "00_orders_create",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {}
+      },
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://www.paypal.com/checkoutnow?token=5O190127TN364715T",
+          "rel": "payer-action",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders",
+    "name": "orders_create_authorize_single_step_paypal_with_vault_id_and_stored_credentials_usage_pattern",
+    "response": {
+      "id": "8K832279M55989614",
+      "payment_source": {
+        "paypal": {
+          "email_address": "buyer@paypal.com",
+          "account_id": "XQHSN372NGSP2",
+          "account_status": "UNVERIFIED",
+          "name": {
+            "given_name": "Tom",
+            "surname": "Business"
+          },
+          "phone_number": {
+            "national_number": "8127081430"
+          },
+          "address": {
+            "country_code": "US"
+          }
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "default",
+          "amount": {
+            "currency_code": "USD",
+            "value": "100.00"
+          },
+          "payee": {
+            "email_address": "seller@paypal.com",
+            "merchant_id": "Q7C9N6S4YRQXG"
+          },
+          "shipping": {
+            "name": {
+              "full_name": "Tom Business"
+            },
+            "address": {
+              "address_line_1": "123 Fake St.",
+              "admin_area_2": "Baton Rouge",
+              "admin_area_1": "LA",
+              "postal_code": "70802",
+              "country_code": "US"
+            }
+          },
+          "payments": {
+            "authorizations": [
+              {
+                "status": "CREATED",
+                "id": "7X550106NA4440028",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "100.00"
+                },
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "expiration_time": "2024-06-05T18:46:54Z",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/7X550106NA4440028",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/7X550106NA4440028/capture",
+                    "rel": "capture",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/7X550106NA4440028/void",
+                    "rel": "void",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/checkout/orders/8K832279M55989614",
+                    "rel": "up",
+                    "method": "GET"
+                  }
+                ],
+                "create_time": "2024-05-07T18:46:54Z",
+                "update_time": "2024-05-07T18:46:54Z"
+              }
+            ]
+          }
+        }
+      ],
+      "payer": {
+        "name": {
+          "given_name": "Tom",
+          "surname": "Business"
+        },
+        "email_address": "buyer@paypal.com",
+        "payer_id": "XQHSN372NGSP2",
+        "phone": {
+          "phone_number": {
+            "national_number": "8127081430"
+          }
+        },
+        "address": {
+          "country_code": "US"
+        }
+      },
+      "create_time": "2024-05-07T18:46:15Z",
+      "update_time": "2024-05-07T18:46:54Z",
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/8K832279M55989614",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders",
+    "name": "orders_create_create_orders_with_shipping_type_pickup_in_store",
+    "response": {
+      "id": "4SP74185RW2405200",
+      "purchase_units": [
+        {
+          "reference_id": "PUHF",
+          "amount": {
+            "currency_code": "USD",
+            "value": "50.00"
+          },
+          "payee": {
+            "email_address": "merchant@example.com"
+          },
+          "shipping": {
+            "address": {
+              "address_line_1": "123 Townsend St",
+              "address_line_2": "Floor 6",
+              "admin_area_2": "San Francisco",
+              "admin_area_1": "CA",
+              "postal_code": "94107",
+              "country_code": "US"
+            },
+            "type": "PICKUP_IN_STORE"
+          }
+        }
+      ],
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/4SP74185RW2405200",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://www.paypal.com/checkoutnow?token=4SP74185RW2405200",
+          "rel": "approve",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/4SP74185RW2405200",
+          "rel": "edit",
+          "method": "PATCH"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/4SP74185RW2405200/authorize",
+          "rel": "authorize",
+          "method": "POST"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders",
+    "name": "orders_create_simple",
+    "response": {
+      "id": "5O190127TN364715T",
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://www.paypal.com/checkoutnow?token=5O190127TN364715T",
+          "rel": "approve",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "edit",
+          "method": "PATCH"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T/capture",
+          "rel": "capture",
+          "method": "POST"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}",
+    "name": "00_orders_get",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "name": {
+            "given_name": "John",
+            "surname": "Doe"
+          },
+          "email_address": "customer@example.com",
+          "account_id": "QYR5Z8XDVJNXQ"
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "d9f80740-38f0-11e8-b467-0ed5f89f718b",
+          "amount": {
+            "currency_code": "USD",
+            "value": "100.00"
+          }
+        }
+      ],
+      "payer": {
+        "name": {
+          "given_name": "John",
+          "surname": "Doe"
+        },
+        "email_address": "customer@example.com",
+        "payer_id": "QYR5Z8XDVJNXQ"
+      },
+      "create_time": "2018-04-01T21:18:49Z",
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://www.paypal.com/checkoutnow?token=5O190127TN364715T",
+          "rel": "approve",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "edit",
+          "method": "PATCH"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T/capture",
+          "rel": "capture",
+          "method": "POST"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}/authorize",
+    "name": "orders_authorize_idempotent",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "name": {
+            "given_name": "John",
+            "surname": "Doe"
+          },
+          "account_status": "VERIFIED",
+          "email_address": "customer@example.com",
+          "account_id": "QYR5Z8XDVJNXQ"
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "d9f80740-38f0-11e8-b467-0ed5f89f718b",
+          "shipping": {
+            "address": {
+              "address_line_1": "2211 N First Street",
+              "address_line_2": "Building 17",
+              "admin_area_2": "San Jose",
+              "admin_area_1": "CA",
+              "postal_code": "95131",
+              "country_code": "US"
+            }
+          },
+          "payments": {
+            "authorizations": [
+              {
+                "id": "0AW2184448108334S",
+                "status": "CREATED",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "100.00"
+                },
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "ITEM_NOT_RECEIVED",
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "expiration_time": "2018-05-01T21:20:49Z",
+                "create_time": "2018-04-01T21:20:49Z",
+                "update_time": "2018-04-01T21:20:49Z",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S/capture",
+                    "rel": "capture",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S/void",
+                    "rel": "void",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S/reauthorize",
+                    "rel": "reauthorize",
+                    "method": "POST"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "payer": {
+        "name": {
+          "given_name": "John",
+          "surname": "Doe"
+        },
+        "email_address": "customer@example.com",
+        "payer_id": "QYR5Z8XDVJNXQ"
+      },
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}/authorize",
+    "name": "00_orders_authorize",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "name": {
+            "given_name": "John",
+            "surname": "Doe"
+          },
+          "email_address": "customer@example.com",
+          "account_id": "QYR5Z8XDVJNXQ"
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "d9f80740-38f0-11e8-b467-0ed5f89f718b",
+          "payments": {
+            "authorizations": [
+              {
+                "id": "3C679366HH908993F",
+                "status": "CREATED",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "100.00"
+                },
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "ITEM_NOT_RECEIVED",
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "expiration_time": "2021-10-08T23:37:39Z",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/5O190127TN364715T",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/5O190127TN364715T/capture",
+                    "rel": "capture",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/5O190127TN364715T/void",
+                    "rel": "void",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+                    "rel": "up",
+                    "method": "GET"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "payer": {
+        "name": {
+          "given_name": "John",
+          "surname": "Doe"
+        },
+        "email_address": "customer@example.com",
+        "payer_id": "QYR5Z8XDVJNXQ"
+      },
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}/authorize",
+    "name": "orders_authorize_paypal_wallet_vault_id",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "name": {
+            "given_name": "John",
+            "surname": "Doe"
+          },
+          "email_address": "customer@example.com",
+          "account_id": "QYR5Z8XDVJNXQ",
+          "account_status": "VERIFIED"
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "d9f80740-38f0-11e8-b467-0ed5f89f718b",
+          "shipping": {
+            "address": {
+              "address_line_1": "2211 N First Street",
+              "address_line_2": "Building 17",
+              "admin_area_2": "San Jose",
+              "admin_area_1": "CA",
+              "postal_code": "95131",
+              "country_code": "US"
+            }
+          },
+          "payments": {
+            "authorizations": [
+              {
+                "id": "0AW2184448108334S",
+                "status": "CREATED",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "100.00"
+                },
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "ITEM_NOT_RECEIVED",
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "expiration_time": "2022-01-29T21:20:49Z",
+                "create_time": "2021-12-29T21:20:49Z",
+                "update_time": "2021-12-29T21:20:49Z",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S/capture",
+                    "rel": "capture",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S/void",
+                    "rel": "void",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/authorizations/0AW2184448108334S/reauthorize",
+                    "rel": "reauthorize",
+                    "method": "POST"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}/capture",
+    "name": "orders_capture_wallet_idempotent",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "name": {
+            "given_name": "John",
+            "surname": "Doe"
+          },
+          "email_address": "customer@example.com",
+          "account_id": "QYR5Z8XDVJNXQ",
+          "account_status": "VERIFIED"
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "d9f80740-38f0-11e8-b467-0ed5f89f718b",
+          "shipping": {
+            "address": {
+              "address_line_1": "2211 N First Street",
+              "address_line_2": "Building 17",
+              "admin_area_2": "San Jose",
+              "admin_area_1": "CA",
+              "postal_code": "95131",
+              "country_code": "US"
+            }
+          },
+          "payments": {
+            "captures": [
+              {
+                "id": "3C679366HH908993F",
+                "status": "COMPLETED",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "100.00"
+                },
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "ITEM_NOT_RECEIVED",
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "final_capture": true,
+                "seller_receivable_breakdown": {
+                  "gross_amount": {
+                    "currency_code": "USD",
+                    "value": "100.00"
+                  },
+                  "paypal_fee": {
+                    "currency_code": "USD",
+                    "value": "3.00"
+                  },
+                  "net_amount": {
+                    "currency_code": "USD",
+                    "value": "97.00"
+                  }
+                },
+                "create_time": "2018-04-01T21:20:49Z",
+                "update_time": "2018-04-01T21:20:49Z",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/captures/3C679366HH908993F",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/captures/3C679366HH908993F/refund",
+                    "rel": "refund",
+                    "method": "POST"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "payer": {
+        "name": {
+          "given_name": "John",
+          "surname": "Doe"
+        },
+        "email_address": "customer@example.com",
+        "payer_id": "QYR5Z8XDVJNXQ"
+      },
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}/capture",
+    "name": "00_orders_capture",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "name": {
+            "given_name": "John",
+            "surname": "Doe"
+          },
+          "email_address": "customer@example.com",
+          "account_id": "QYR5Z8XDVJNXQ"
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "d9f80740-38f0-11e8-b467-0ed5f89f718b",
+          "shipping": {
+            "address": {
+              "address_line_1": "2211 N First Street",
+              "address_line_2": "Building 17",
+              "admin_area_2": "San Jose",
+              "admin_area_1": "CA",
+              "postal_code": "95131",
+              "country_code": "US"
+            }
+          },
+          "payments": {
+            "captures": [
+              {
+                "id": "3C679366HH908993F",
+                "status": "COMPLETED",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "100.00"
+                },
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "ITEM_NOT_RECEIVED",
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "final_capture": true,
+                "seller_receivable_breakdown": {
+                  "gross_amount": {
+                    "currency_code": "USD",
+                    "value": "100.00"
+                  },
+                  "paypal_fee": {
+                    "currency_code": "USD",
+                    "value": "3.00"
+                  },
+                  "net_amount": {
+                    "currency_code": "USD",
+                    "value": "97.00"
+                  }
+                },
+                "create_time": "2018-04-01T21:20:49Z",
+                "update_time": "2018-04-01T21:20:49Z",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/captures/3C679366HH908993F",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/captures/3C679366HH908993F/refund",
+                    "rel": "refund",
+                    "method": "POST"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "payer": {
+        "name": {
+          "given_name": "John",
+          "surname": "Doe"
+        },
+        "email_address": "customer@example.com",
+        "payer_id": "QYR5Z8XDVJNXQ"
+      },
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/checkout/orders/{id}/capture",
+    "name": "orders_capture_vault_wallet",
+    "response": {
+      "id": "5O190127TN364715T",
+      "payment_source": {
+        "paypal": {
+          "attributes": {
+            "vault": {
+              "id": "m6yd4yw",
+              "status": "CREATED"
+            }
+          }
+        }
+      },
+      "purchase_units": [
+        {
+          "reference_id": "refernece_id_1001",
+          "shipping": {
+            "name": {
+              "full_name": "William Chris"
+            },
+            "address": {
+              "address_line_1": "500 Hillside Street",
+              "address_line_2": "#100",
+              "admin_area_2": "San Jose",
+              "admin_area_1": "CA",
+              "postal_code": "95131",
+              "country_code": "US"
+            }
+          },
+          "payments": {
+            "captures": [
+              {
+                "id": "54986457XR262021N",
+                "status": "COMPLETED",
+                "amount": {
+                  "currency_code": "USD",
+                  "value": "31.01"
+                },
+                "final_capture": true,
+                "seller_protection": {
+                  "status": "ELIGIBLE",
+                  "dispute_categories": [
+                    "ITEM_NOT_RECEIVED",
+                    "UNAUTHORIZED_TRANSACTION"
+                  ]
+                },
+                "seller_receivable_breakdown": {
+                  "gross_amount": {
+                    "currency_code": "USD",
+                    "value": "31.01"
+                  },
+                  "platform_fees": [
+                    {
+                      "amount": {
+                        "currency_code": "USD",
+                        "value": "10.01"
+                      },
+                      "payee": {
+                        "merchant_id": "J8NCBBULP5JH2"
+                      }
+                    }
+                  ],
+                  "net_amount": {
+                    "currency_code": "USD",
+                    "value": "21.00"
+                  }
+                },
+                "invoice_id": "invoice_id_380358551C5240203",
+                "custom_id": "custom_id_1001",
+                "links": [
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/captures/54986457XR262021N",
+                    "rel": "self",
+                    "method": "GET"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/payments/captures/54986457XR262021N/refund",
+                    "rel": "refund",
+                    "method": "POST"
+                  },
+                  {
+                    "href": "https://api-m.paypal.com/v2/checkout/orders/12645781RH9888226",
+                    "rel": "up",
+                    "method": "GET"
+                  }
+                ],
+                "create_time": "2020-06-08T23:11:34Z",
+                "update_time": "2020-06-08T23:11:34Z"
+              }
+            ]
+          }
+        }
+      ],
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/checkout/orders/5O190127TN364715T",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/vault/payment-tokens/m6yd4yw",
+          "rel": "payment-token",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}",
+    "name": "authorizations_get",
+    "response": {
+      "id": "0VF52814937998046",
+      "status": "CREATED",
+      "amount": {
+        "value": "10.99",
+        "currency_code": "USD"
+      },
+      "invoice_id": "INVOICE-123",
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "payee": {
+        "email_address": "merchant@example.com",
+        "merchant_id": "7KNGBPH2U58GQ"
+      },
+      "expiration_time": "2017-10-10T23:23:45Z",
+      "create_time": "2017-09-11T23:23:45Z",
+      "update_time": "2017-09-11T23:23:45Z",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/0VF52814937998046"
+        },
+        {
+          "rel": "capture",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/0VF52814937998046/capture"
+        },
+        {
+          "rel": "void",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/0VF52814937998046/void"
+        },
+        {
+          "rel": "reauthorize",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/0VF52814937998046/reauthorize"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}",
+    "name": "authorizations_get_with_supplementary_data",
+    "response": {
+      "id": "0T620041CK889853A",
+      "status": "CREATED",
+      "amount": {
+        "currency_code": "USD",
+        "value": "100.00"
+      },
+      "invoice_id": "OrderInvoice-23_10_2024_12_27_32_pm",
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "supplementary_data": {
+        "related_ids": {
+          "order_id": "25M43554V9523650M"
+        }
+      },
+      "payee": {
+        "email_address": "merchant@example.com",
+        "merchant_id": "YXZY75W2GKDQE"
+      },
+      "expiration_time": "2024-11-21T17:27:36Z",
+      "create_time": "2024-10-23T17:27:36Z",
+      "update_time": "2024-10-23T17:27:36Z",
+      "links": [
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/authorizations/0T620041CK889853A",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/authorizations/0T620041CK889853A/capture",
+          "rel": "capture",
+          "method": "POST"
+        },
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/authorizations/0T620041CK889853A/void",
+          "rel": "void",
+          "method": "POST"
+        },
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/authorizations/0T620041CK889853A/reauthorize",
+          "rel": "reauthorize",
+          "method": "POST"
+        },
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/checkout/orders/25M43554V9523650M",
+          "rel": "up",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/capture",
+    "name": "authorizations_capture_200_idempotent_response",
+    "response": {
+      "id": "23T524207X938445J",
+      "amount": {
+        "currency_code": "USD",
+        "value": "100.00"
+      },
+      "final_capture": false,
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "seller_receivable_breakdown": {
+        "gross_amount": {
+          "currency_code": "USD",
+          "value": "1.00"
+        },
+        "paypal_fee": {
+          "currency_code": "USD",
+          "value": "0.52"
+        },
+        "net_amount": {
+          "currency_code": "USD",
+          "value": "0.48"
+        },
+        "exchange_rate": {}
+      },
+      "invoice_id": "OrderInvoice-10_10_2024_12_58_20_pm",
+      "status": "COMPLETED",
+      "create_time": "2024-10-14T21:29:26Z",
+      "update_time": "2024-10-14T21:29:26Z",
+      "links": [
+        {
+          "href": "https://api-m.paypal.com/v2/payments/captures/23T524207X938445J",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/payments/captures/23T524207X938445J/refund",
+          "rel": "refund",
+          "method": "POST"
+        },
+        {
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/6DR965477U7140544",
+          "rel": "up",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/capture",
+    "name": "authorizations_capture",
+    "response": {
+      "id": "2GG279541U471931P",
+      "status": "COMPLETED",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/captures/2GG279541U471931P"
+        },
+        {
+          "rel": "refund",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/captures/2GG279541U471931P/refund"
+        },
+        {
+          "rel": "up",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/0VF52814937998046"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/capture",
+    "name": "authorizations_capture_empty_request",
+    "response": {
+      "id": "7TK53561YB803214S",
+      "amount": {
+        "currency_code": "USD",
+        "value": "100.00"
+      },
+      "final_capture": true,
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "seller_receivable_breakdown": {
+        "gross_amount": {
+          "currency_code": "USD",
+          "value": "100.00"
+        },
+        "paypal_fee": {
+          "currency_code": "USD",
+          "value": "3.98"
+        },
+        "net_amount": {
+          "currency_code": "USD",
+          "value": "96.02"
+        },
+        "exchange_rate": {}
+      },
+      "invoice_id": "OrderInvoice-10_10_2024_12_58_20_pm",
+      "status": "PENDING",
+      "status_details": {
+        "reason": "OTHER"
+      },
+      "create_time": "2024-10-14T21:37:10Z",
+      "update_time": "2024-10-14T21:37:10Z",
+      "links": [
+        {
+          "href": "https://api.msmaster.qa.paypal.com/v2/payments/captures/7TK53561YB803214S",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api.msmaster.qa.paypal.com/v2/payments/captures/7TK53561YB803214S/refund",
+          "rel": "refund",
+          "method": "POST"
+        },
+        {
+          "href": "https://api.msmaster.qa.paypal.com/v2/payments/authorizations/6DR965477U7140544",
+          "rel": "up",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/capture",
+    "name": "authorizations_capture_with_prefer_header",
+    "response": {
+      "id": "2GG279541U471931P",
+      "status": "COMPLETED",
+      "status_details": {},
+      "amount": {
+        "value": "10.99",
+        "currency_code": "USD"
+      },
+      "final_capture": true,
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "seller_receivable_breakdown": {
+        "gross_amount": {
+          "value": "10.99",
+          "currency_code": "USD"
+        },
+        "paypal_fee": {
+          "value": "0.33",
+          "currency_code": "USD"
+        },
+        "net_amount": {
+          "value": "10.66",
+          "currency_code": "USD"
+        }
+      },
+      "invoice_id": "INV-123",
+      "create_time": "2017-09-11T23:24:01Z",
+      "update_time": "2017-09-11T23:24:01Z",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/captures/2GG279541U471931P"
+        },
+        {
+          "rel": "refund",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/captures/2GG279541U471931P/refund"
+        },
+        {
+          "rel": "up",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/0VF52814937998046"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/reauthorize",
+    "name": "authorizations_reauthorize_200_idempotent_response",
+    "response": {
+      "id": "8AA831015G517922L",
+      "status": "CREATED",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L"
+        },
+        {
+          "rel": "capture",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/capture"
+        },
+        {
+          "rel": "void",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/void"
+        },
+        {
+          "rel": "reauthorize",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/reauthorize"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/reauthorize",
+    "name": "authorizations_reauthorize",
+    "response": {
+      "id": "8AA831015G517922L",
+      "status": "CREATED",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L"
+        },
+        {
+          "rel": "capture",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/capture"
+        },
+        {
+          "rel": "void",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/void"
+        },
+        {
+          "rel": "reauthorize",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/reauthorize"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/reauthorize",
+    "name": "authorizations_reauthorize_empty_request",
+    "response": {
+      "id": "8AA831015G517922L",
+      "status": "CREATED",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api.paypal.com/v2/payments/authorizations/8AA831015G517922L"
+        },
+        {
+          "rel": "capture",
+          "method": "POST",
+          "href": "https://api.paypal.com/v2/payments/authorizations/8AA831015G517922L/capture"
+        },
+        {
+          "rel": "void",
+          "method": "POST",
+          "href": "https://api.paypal.com/v2/payments/authorizations/8AA831015G517922L/void"
+        },
+        {
+          "rel": "reauthorize",
+          "method": "POST",
+          "href": "https://api.paypal.com/v2/payments/authorizations/8AA831015G517922L/reauthorize"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/reauthorize",
+    "name": "authorizations_reauthorize_with_prefer_header",
+    "response": {
+      "id": "8AA831015G517922L",
+      "status": "CREATED",
+      "amount": {
+        "value": "10.99",
+        "currency_code": "USD"
+      },
+      "invoice_id": "INVOICE-123",
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "expiration_time": "2018-10-10T23:23:45Z",
+      "create_time": "2018-09-11T23:23:45Z",
+      "update_time": "2018-09-11T23:23:45Z",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L"
+        },
+        {
+          "rel": "capture",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/capture"
+        },
+        {
+          "rel": "void",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/void"
+        },
+        {
+          "rel": "reauthorize",
+          "method": "POST",
+          "href": "https://api-m.paypal.com/v2/payments/authorizations/8AA831015G517922L/reauthorize"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/authorizations/{authorization_id}/void",
+    "name": "authorizations_void_200_idempotent_response",
+    "response": {
+      "id": "5C908745JK343851U",
+      "status": "VOIDED",
+      "amount": {
+        "currency_code": "USD",
+        "value": "100.00"
+      },
+      "invoice_id": "OrderInvoice-10_10_2024_12_06_00_pm",
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "expiration_time": "2024-11-08T09:06:03-08:00",
+      "create_time": "2024-10-10T10:06:03-07:00",
+      "update_time": "2024-10-10T10:06:19-07:00",
+      "links": [
+        {
+          "href": "https://api.paypal.com/v2/payments/authorizations/5C908745JK343851U",
+          "rel": "self",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/captures/{capture_id}",
+    "name": "capture_get_with_paypal_fee_receivable_currency",
+    "response": {
+      "id": "74L756601X447022Y",
+      "amount": {
+        "currency_code": "USD",
+        "value": "100.00"
+      },
+      "final_capture": true,
+      "seller_protection": {
+        "status": "ELIGIBLE",
+        "dispute_categories": [
+          "ITEM_NOT_RECEIVED",
+          "UNAUTHORIZED_TRANSACTION"
+        ]
+      },
+      "seller_receivable_breakdown": {
+        "gross_amount": {
+          "currency_code": "USD",
+          "value": "100.00"
+        },
+        "paypal_fee": {
+          "currency_code": "USD",
+          "value": "3.98"
+        },
+        "net_amount": {
+          "currency_code": "USD",
+          "value": "96.02"
+        }
+      },
+      "invoice_id": "OrderInvoice-23_10_2024_12_27_32_pm",
+      "status": "COMPLETED",
+      "supplementary_data": {
+        "related_ids": {
+          "order_id": "25M43554V9523650M",
+          "authorization_id": "0T620041CK889853A"
+        }
+      },
+      "payee": {
+        "email_address": "merchant@example.com",
+        "merchant_id": "YXZY75W2GKDQE"
+      },
+      "create_time": "2024-10-23T20:55:19Z",
+      "update_time": "2024-10-23T20:55:19Z",
+      "links": [
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/captures/74L756601X447022Y",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/captures/74L756601X447022Y/refund",
+          "rel": "refund",
+          "method": "POST"
+        },
+        {
+          "href": "https://api-m.sandbox.paypal.com/v2/payments/authorizations/0T620041CK889853A",
+          "rel": "up",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/captures/{capture_id}/refund",
+    "name": "captures_refund_200_idempotent_response",
+    "response": {
+      "id": "0K35355239430361V",
+      "amount": {
+        "currency_code": "USD",
+        "value": "1.00"
+      },
+      "seller_payable_breakdown": {
+        "gross_amount": {
+          "currency_code": "USD",
+          "value": "1.00"
+        },
+        "paypal_fee": {
+          "currency_code": "USD",
+          "value": "0.00"
+        },
+        "net_amount": {
+          "currency_code": "USD",
+          "value": "1.00"
+        },
+        "total_refunded_amount": {
+          "currency_code": "USD",
+          "value": "11.00"
+        }
+      },
+      "invoice_id": "RefundInvoice-14_10_2024_4_58_32_pm",
+      "custom_id": "RefundCustom-14_10_2024_4_58_32_pm",
+      "status": "COMPLETED",
+      "create_time": "2024-10-14T14:58:34-07:00",
+      "update_time": "2024-10-14T14:58:34-07:00",
+      "links": [
+        {
+          "href": "https://api.paypal.com/v2/payments/refunds/0K35355239430361V",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api.paypal.com/v2/payments/captures/7TK53561YB803214S",
+          "rel": "up",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/captures/{capture_id}/refund",
+    "name": "captures_refund_empty_request",
+    "response": {
+      "id": "58K15806CS993444T",
+      "amount": {
+        "currency_code": "USD",
+        "value": "89.00"
+      },
+      "seller_payable_breakdown": {
+        "gross_amount": {
+          "currency_code": "USD",
+          "value": "89.00"
+        },
+        "paypal_fee": {
+          "currency_code": "USD",
+          "value": "0.00"
+        },
+        "net_amount": {
+          "currency_code": "USD",
+          "value": "89.00"
+        },
+        "total_refunded_amount": {
+          "currency_code": "USD",
+          "value": "100.00"
+        }
+      },
+      "invoice_id": "OrderInvoice-10_10_2024_12_58_20_pm",
+      "status": "COMPLETED",
+      "create_time": "2024-10-14T15:03:29-07:00",
+      "update_time": "2024-10-14T15:03:29-07:00",
+      "links": [
+        {
+          "href": "https://api.msmaster.qa.paypal.com/v2/payments/refunds/58K15806CS993444T",
+          "rel": "self",
+          "method": "GET"
+        },
+        {
+          "href": "https://api.msmaster.qa.paypal.com/v2/payments/captures/7TK53561YB803214S",
+          "rel": "up",
+          "method": "GET"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/captures/{capture_id}/refund",
+    "name": "captures_refund_with_prefer_header",
+    "response": {
+      "id": "1JU08902781691411",
+      "amount": {
+        "value": "10.99",
+        "currency_code": "USD"
+      },
+      "status": "COMPLETED",
+      "note": "Defective product",
+      "seller_payable_breakdown": {
+        "gross_amount": {
+          "value": "10.99",
+          "currency_code": "USD"
+        },
+        "paypal_fee": {
+          "value": "0",
+          "currency_code": "USD"
+        },
+        "net_amount": {
+          "value": "10.99",
+          "currency_code": "USD"
+        },
+        "total_refunded_amount": {
+          "value": "10.99",
+          "currency_code": "USD"
+        }
+      },
+      "invoice_id": "INVOICE-123",
+      "create_time": "2018-09-11T23:24:19Z",
+      "update_time": "2018-09-11T23:24:19Z",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/refunds/1JU08902781691411"
+        },
+        {
+          "rel": "up",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/captures/2GG279541U471931P"
+        }
+      ]
+    }
+  },
+  {
+    "path": "/v2/payments/refunds/{refund_id}",
+    "name": "refunds_get_platform_fees",
+    "response": {
+      "id": "1JU08902781691411",
+      "amount": {
+        "value": "10.99",
+        "currency_code": "USD"
+      },
+      "status": "COMPLETED",
+      "note": "Defective product",
+      "seller_payable_breakdown": {
+        "gross_amount": {
+          "value": "10.99",
+          "currency_code": "USD"
+        },
+        "paypal_fee": {
+          "value": "0.33",
+          "currency_code": "USD"
+        },
+        "platform_fees": [
+          {
+            "amount": {
+              "currency_code": "USD",
+              "value": "1.00"
+            },
+            "payee": {
+              "email_address": "fee@example.com"
+            }
+          }
+        ],
+        "net_amount": {
+          "value": "9.66",
+          "currency_code": "USD"
+        },
+        "total_refunded_amount": {
+          "value": "10.99",
+          "currency_code": "USD"
+        }
+      },
+      "invoice_id": "INVOICE-123",
+      "create_time": "2018-09-11T23:24:19Z",
+      "update_time": "2018-09-11T23:24:19Z",
+      "links": [
+        {
+          "rel": "self",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/refunds/1JU08902781691411"
+        },
+        {
+          "rel": "up",
+          "method": "GET",
+          "href": "https://api-m.paypal.com/v2/payments/captures/2GG279541U471931P"
+        }
+      ]
+    }
+  }
+]

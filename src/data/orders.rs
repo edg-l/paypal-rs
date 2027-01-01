@@ -1,6 +1,7 @@
 //! Paypal object definitions used by the orders api.
 
 use super::common::*;
+use super::payment::{Authorization, Capture, Refund};
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -60,8 +61,10 @@ pub struct Phone {
 #[allow(non_camel_case_types)]
 pub enum TaxIdType {
     /// The individual tax ID type.
+    #[serde(rename = "BR_CPF")]
     BR_CPF,
     /// The business tax ID type.
+    #[serde(rename = "BR_CNPJ")]
     BR_CNPJ,
 }
 
@@ -193,6 +196,7 @@ pub struct PlatformFee {
 
 /// The funds that are held on behalf of the merchant
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Default)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum DisbursementMode {
     /// The funds are released to the merchant immediately.
     #[default]
@@ -271,203 +275,13 @@ pub struct Item {
     pub category: Option<ItemCategoryType>,
 }
 
-/// The status of the payment authorization.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum AuthorizationStatus {
-    /// The authorized payment is created. No captured payments have been made for this authorized payment.
-    Created,
-    /// The authorized payment has one or more captures against it. The sum of these captured payments is greater than the amount of the original authorized payment.
-    Captured,
-    /// PayPal cannot authorize funds for this authorized payment.
-    Denied,
-    /// The authorized payment has expired.
-    Expired,
-    /// A captured payment was made for the authorized payment for an amount that is less than the amount of the original authorized payment.
-    PartiallyExpired,
-    /// The payment which was authorized for an amount that is less than the originally requested amount.
-    PartiallyCaptured,
-    /// The authorized payment was voided. No more captured payments can be made against this authorized payment.
-    Voided,
-    /// The created authorization is in pending state. For more information, see status.details.
-    Pending,
-}
-
-/// A payment authorization.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-pub struct AuthorizationWithData {
-    /// The status for the authorized payment.
-    pub status: AuthorizationStatus,
-    /// The details of the authorized order pending status.
-    pub status_details: AuthorizationStatusDetails,
-}
-
-/// The capture status.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum CaptureStatus {
-    /// The funds for this captured payment were credited to the payee's PayPal account.
-    Completed,
-    ///  The funds could not be captured.
-    Declined,
-    /// An amount less than this captured payment's amount was partially refunded to the payer.
-    PartiallyRefunded,
-    /// The funds for this captured payment was not yet credited to the payee's PayPal account. For more information, see status.details.
-    Pending,
-    /// An amount greater than or equal to this captured payment's amount was refunded to the payer.
-    Refunded,
-}
-
-/// Capture status reason.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum CaptureStatusDetailsReason {
-    /// The payer initiated a dispute for this captured payment with PayPal.
-    BuyerComplaint,
-    /// The captured funds were reversed in response to the payer disputing this captured payment with
-    /// the issuer of the financial instrument used to pay for this captured payment.
-    Chargeback,
-    /// The payer paid by an eCheck that has not yet cleared.
-    Echeck,
-    /// Visit your online account. In your **Account Overview**, accept and deny this payment.
-    InternationalWithdrawal,
-    /// No additional specific reason can be provided. For more information about this captured payment, visit your account online or contact PayPal.
-    Other,
-    /// The captured payment is pending manual review.
-    PendingReview,
-    /// The payee has not yet set up appropriate receiving preferences for their account.
-    /// For more information about how to accept or deny this payment, visit your account online.
-    /// This reason is typically offered in scenarios such as when the currency of the captured
-    /// payment is different from the primary holding currency of the payee.
-    ReceivingPreferenceMandatesManualAction,
-    /// The captured funds were refunded.
-    Refunded,
-    /// The payer must send the funds for this captured payment. This code generally appears for manual EFTs.
-    TransactionApprovedAwaitingFunding,
-    /// The payee does not have a PayPal account.
-    Unilateral,
-    /// The payee's PayPal account is not verified.
-    VerificationRequired,
-}
-
-/// Details about the captured payment status.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-pub struct CaptureStatusDetails {
-    /// The reason why the captured payment status is PENDING or DENIED.
-    pub reason: CaptureStatusDetailsReason,
-}
-
-/// A captured payment.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone, Builder)]
-#[builder(setter(strip_option))]
-pub struct Capture {
-    /// The status of the captured payment.
-    pub status: CaptureStatus,
-    /// The details of the captured payment status.
-    pub status_details: Option<CaptureStatusDetails>,
-}
-
-/// The status of the refund
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum RefundStatus {
-    /// The refund was cancelled.
-    Cancelled,
-    /// The refund is pending. For more information, see status_details.reason.
-    Pending,
-    /// The funds for this transaction were debited to the customer's account.
-    Completed,
-}
-
-/// Refund status reason.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum RefundStatusDetailsReason {
-    /// The customer's account is funded through an eCheck, which has not yet cleared.
-    Echeck,
-}
-
-/// Details about the status of the refund.
-#[derive(Debug, Serialize, Deserialize, Copy, Clone)]
-pub struct RefundStatusDetails {
-    /// The reason why the refund has the PENDING or FAILED status.
-    pub reason: RefundStatusDetailsReason,
-}
-
-/// Exchange rate.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-pub struct ExchangeRate {
-    /// The source currency from which to convert an amount.
-    pub source_currency: Currency,
-    /// The target currency to which to convert an amount.
-    pub target_currency: Currency,
-    /// The target currency amount. Equivalent to one unit of the source currency. Formatted as integer or decimal value with one to 15 digits to the right of the decimal point.
-    pub value: String,
-}
-
-/// The net breakdown of the refund.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-pub struct NetAmountBreakdown {
-    /// The converted payable amount.
-    pub converted_amount: Money,
-    /// The exchange rate that determines the amount that was debited from the merchant's PayPal account.
-    pub exchange_rate: ExchangeRate,
-    /// The net amount debited from the merchant's PayPal account.
-    pub payable_amount: Money,
-}
-
-/// The breakdown of the refund.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option))]
-pub struct SellerPayableBreakdown {
-    /// The amount that the payee refunded to the payer.
-    pub gross_amount: Money,
-    /// The net amount that the payee's account is debited in the transaction currency. The net amount is calculated as gross_amount minus paypal_fee minus platform_fees.
-    pub net_amount: Money,
-    /// An array of breakdown values for the net amount. Returned when the currency of the refund is different from the currency of the PayPal account where the payee holds their funds.
-    pub net_amount_breakdown: Option<Vec<NetAmountBreakdown>>,
-    /// The net amount that the payee's account is debited in the receivable currency. Returned only in cases when the receivable currency is different from transaction currency. Example 'CNY'.
-    pub net_amount_in_receivable_currency: Option<Money>,
-    /// The PayPal fee that was refunded to the payer in the currency of the transaction. This fee might not match the PayPal fee that the payee paid when the payment was captured.
-    pub paypal_fee: Money,
-    /// The PayPal fee that was refunded to the payer in the receivable currency. Returned only in cases when the receivable currency is different from transaction currency. Example 'CNY'.
-    pub paypal_fee_in_receivable_currency: Option<Money>,
-    /// An array of platform or partner fees, commissions, or brokerage fees for the refund.
-    pub platform_fees: Option<Vec<PlatformFee>>,
-    /// The total amount refunded from the original capture to date. For example, if a payer makes a $100 purchase and was refunded $20 a week ago and was refunded $30 in this refund, the gross_amount is $30 for this refund and the total_refunded_amount is $50.
-    pub total_refunded_amount: Money,
-}
-
-/// A refund
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option))]
-pub struct Refund {
-    /// The status of the refund.
-    pub status: RefundStatus,
-    /// The details of the refund status.
-    pub status_details: Option<RefundStatusDetails>,
-    /// The PayPal-generated ID for the refund.
-    pub id: String,
-    /// The amount that the payee refunded to the payer.
-    pub amount: Money,
-    /// The API caller-provided external invoice number for this order. Appears in both the payer's transaction history and the emails that the payer receives.
-    pub invoice_id: Option<String>,
-    /// An array of related HATEOAS links.
-    pub links: Vec<LinkDescription>,
-    /// The reason for the refund. Appears in both the payer's transaction history and the emails that the payer receives.
-    pub note_to_payer: Option<String>,
-    /// The breakdown of the refund.
-    pub seller_payable_breakdown: SellerPayableBreakdown,
-}
-
 /// The comprehensive history of payments for the purchase unit.
 #[derive(Debug, Serialize, Deserialize, Clone, Builder)]
 #[builder(setter(strip_option))]
 pub struct PaymentCollection {
     /// An array of authorized payments for a purchase unit. A purchase unit can have zero or more authorized payments.
     #[serde(default)]
-    pub authorizations: Vec<AuthorizationWithData>,
+    pub authorizations: Vec<Authorization>,
     /// An array of captured payments for a purchase unit. A purchase unit can have zero or more captured payments.
     #[serde(default)]
     pub captures: Vec<Capture>,
@@ -489,9 +303,11 @@ pub struct PurchaseUnit {
     ///
     /// If you specify amount.breakdown, the amount equals item_total plus tax_total plus shipping plus handling plus insurance minus shipping_discount minus discount.
     ///
+    /// Required in a request. PayPal leaves it out of some responses, such as that of a capture.
+    ///
     /// The amount must be a positive number. For listed of supported currencies and decimal precision,
     /// see the PayPal REST APIs [Currency Codes](https://developer.paypal.com/docs/integration/direct/rest/currency-codes/).
-    pub amount: Amount,
+    pub amount: Option<Amount>,
     /// The merchant who receives payment for this transaction.
     pub payee: Option<Payee>,
     /// Any additional payment instructions for PayPal Commerce Platform customers.
@@ -527,7 +343,7 @@ impl PurchaseUnit {
     /// Creates a new PurchaseUnit with the required properties.
     pub fn new(amount: Amount) -> Self {
         Self {
-            amount,
+            amount: Some(amount),
             ..Default::default()
         }
     }
@@ -705,6 +521,7 @@ pub struct OrderPayload {
 /// The card brand or network.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum CardBrand {
     /// Visa card.
     Visa,
@@ -717,6 +534,7 @@ pub enum CardBrand {
     /// Solo debit card.
     Solo,
     /// Japan Credit Bureau card.
+    #[serde(rename = "JCB")]
     JCB,
     /// Military Star card.
     Star,
@@ -738,6 +556,35 @@ pub enum CardBrand {
     Cetelem,
     /// China union pay credit card.
     ChinaUnionPay,
+    /// Diners Club card.
+    Diners,
+    /// Elo card.
+    Elo,
+    /// Hiper card.
+    Hiper,
+    /// Hipercard card.
+    Hipercard,
+    /// RuPay card.
+    Rupay,
+    /// GE Capital card.
+    Ge,
+    /// Synchrony card.
+    Synchrony,
+    /// EFTPOS card.
+    Eftpos,
+    /// Carte Bancaire card.
+    CarteBancaire,
+    /// Star Access card.
+    StarAccess,
+    /// Pulse card.
+    Pulse,
+    /// NYCE card.
+    Nyce,
+    /// Accel card.
+    Accel,
+    /// A card brand that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Copy)]
@@ -747,6 +594,8 @@ pub enum CardType {
     Credit,
     Debit,
     Prepaid,
+    Store,
+    #[serde(other)]
     Unknown,
 }
 
@@ -754,12 +603,12 @@ pub enum CardType {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct CardResponse {
     /// The last digits of the payment card.
-    pub last_digits: String,
+    pub last_digits: Option<String>,
     /// The card brand or network.
-    pub brand: CardBrand,
+    pub brand: Option<CardBrand>,
     /// The payment card type.
     #[serde(rename = "type")]
-    pub card_type: CardType,
+    pub card_type: Option<CardType>,
 }
 
 /// The customer's wallet used to fund the transaction.
@@ -773,11 +622,11 @@ pub struct WalletResponse {
 #[derive(Debug, Serialize, Deserialize, Clone, Builder)]
 pub struct PaypalPaymentSourceResponse {
     /// The name of the payer.
-    pub name: PayerName,
+    pub name: Option<PayerName>,
     /// The email address of the payer.
-    pub email_address: String,
+    pub email_address: Option<String>,
     /// The account id of the payer.
-    pub account_id: String,
+    pub account_id: Option<String>,
 }
 
 /// The payment source used to fund the payment.
@@ -796,6 +645,7 @@ pub struct PaymentSourceResponse {
 /// The status of an order.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Copy)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum OrderStatus {
     /// The order was created with the specified context.
     Created,
@@ -808,6 +658,8 @@ pub enum OrderStatus {
     Voided,
     /// The payment was authorized or the authorized payment was captured for the order.
     Completed,
+    /// The payer has to act, such as by approving the payment. See [Order::approval_url].
+    PayerActionRequired,
 }
 
 /// An order represents a payment between two or more parties.
@@ -833,7 +685,35 @@ pub struct Order {
     /// The order status.
     pub status: OrderStatus,
     /// An array of request-related HATEOAS links. To complete payer approval, use the approve link to redirect the payer.
+    #[serde(default)]
     pub links: Vec<LinkDescription>,
+}
+
+impl Order {
+    /// Returns the page where the buyer approves the payment, if the order still needs that.
+    pub fn approval_url(&self) -> Option<&str> {
+        self.links
+            .iter()
+            .find(|link| matches!(link.rel.as_deref(), Some("approve" | "payer-action")))
+            .map(|link| link.href.as_str())
+    }
+
+    /// Returns the captured payments of every purchase unit. Their ids are what a refund needs.
+    pub fn captures(&self) -> impl Iterator<Item = &Capture> {
+        self.payments().flat_map(|payments| &payments.captures)
+    }
+
+    /// Returns the authorized payments of every purchase unit. Their ids are what a later capture needs.
+    pub fn authorizations(&self) -> impl Iterator<Item = &Authorization> {
+        self.payments().flat_map(|payments| &payments.authorizations)
+    }
+
+    fn payments(&self) -> impl Iterator<Item = &PaymentCollection> {
+        self.purchase_units
+            .iter()
+            .flatten()
+            .filter_map(|unit| unit.payments.as_ref())
+    }
 }
 
 /// An invoice number.
@@ -841,4 +721,28 @@ pub struct Order {
 pub struct InvoiceNumber {
     /// The invoice number.
     pub invoice_number: String,
+}
+
+/// The kind of change a [PatchOperation] makes.
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum PatchOp {
+    /// Adds a value, or replaces it if it already exists.
+    Add,
+    /// Replaces an existing value.
+    Replace,
+    /// Removes a value.
+    Remove,
+}
+
+/// A change to an order, as a [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operation.
+#[skip_serializing_none]
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct PatchOperation {
+    /// The kind of change.
+    pub op: PatchOp,
+    /// The path of the attribute to change, such as `/purchase_units/@reference_id=='default'/amount`.
+    pub path: String,
+    /// The new value. Not used by [PatchOp::Remove].
+    pub value: Option<serde_json::Value>,
 }

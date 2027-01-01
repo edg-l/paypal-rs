@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 208" role="img" aria-label="A crab whose shell is a coin">
+  <g fill="none" stroke="#c2451e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M62 148 36 160 28 182M72 166 52 180 48 198"/>
+    <path d="M194 148 220 160 228 182M184 166 204 180 208 198"/>
+    <path d="M64 110 34 98 32 76M192 110 222 98 224 76"/>
+    <path d="M106 54V34M150 54V34"/>
+  </g>
+  <g fill="#e8602c">
+    <path d="M33 84C10 80 2 54 14 34 20 24 30 19 38 20L33 46 54 30C66 50 58 80 33 84Z"/>
+    <path d="M223 84C246 80 254 54 242 34 236 24 226 19 218 20L223 46 202 30C190 50 198 80 223 84Z"/>
+  </g>
+  <circle cx="128" cy="122" r="74" fill="#c2451e"/>
+  <circle cx="128" cy="118" r="72" fill="#f6b73c"/>
+  <circle cx="128" cy="118" r="58" fill="none" stroke="#d98a1b" stroke-width="5" stroke-dasharray="3 9.15" stroke-linecap="round"/>
+  <g fill="none" stroke="#8a3a12" stroke-width="10" stroke-linecap="round">
+    <circle cx="128" cy="120" r="21"/>
+    <path d="M113 105 102 94M143 105 154 94M113 135 102 146M143 135 154 146"/>
+  </g>
+  <g>
+    <circle cx="106" cy="28" r="14" fill="#fff" stroke="#c2451e" stroke-width="5"/>
+    <circle cx="150" cy="28" r="14" fill="#fff" stroke="#c2451e" stroke-width="5"/>
+    <circle cx="109" cy="29" r="6" fill="#2b1a12"/>
+    <circle cx="147" cy="29" r="6" fill="#2b1a12"/>
+  </g>
+</svg>

@@ -6,9 +6,10 @@ use std::error::Error;
 use std::fmt;
 
 /// A paypal api response error.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PaypalError {
-    /// The error name.
+    /// The error name. Empty on Identity errors, which set `error` instead.
     pub name: String,
     /// The error message.
     pub message: Option<String>,
@@ -34,11 +35,21 @@ impl Error for PaypalError {}
 
 /// A response error, it may be paypal related or an error related to the http request itself.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ResponseError {
     /// A paypal api error.
-    ApiError(PaypalError),
+    ApiError(Box<PaypalError>),
     /// A http error.
     HttpError(reqwest::Error),
+    /// A successful response whose body does not match the expected type.
+    DecodeError(serde_json::Error),
+    /// An error response that is not a paypal api error, such as the html page of a gateway.
+    UnexpectedResponse {
+        /// The http status.
+        status: reqwest::StatusCode,
+        /// The response body.
+        body: String,
+    },
 }
 
 impl fmt::Display for ResponseError {
@@ -46,6 +57,10 @@ impl fmt::Display for ResponseError {
         match self {
             ResponseError::ApiError(e) => write!(f, "{}", e),
             ResponseError::HttpError(e) => write!(f, "{}", e),
+            ResponseError::DecodeError(e) => write!(f, "could not decode the response: {}", e),
+            ResponseError::UnexpectedResponse { status, body } => {
+                write!(f, "unexpected response with status {}: {}", status, body)
+            }
         }
     }
 }
@@ -53,8 +68,10 @@ impl fmt::Display for ResponseError {
 impl Error for ResponseError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            ResponseError::ApiError(e) => Some(e),
+            ResponseError::ApiError(e) => Some(e.as_ref()),
             ResponseError::HttpError(e) => Some(e),
+            ResponseError::DecodeError(e) => Some(e),
+            ResponseError::UnexpectedResponse { .. } => None,
         }
     }
 }
@@ -62,7 +79,7 @@ impl Error for ResponseError {
 // Implemented so we can use ? directly on it.
 impl From<PaypalError> for ResponseError {
     fn from(e: PaypalError) -> Self {
-        ResponseError::ApiError(e)
+        ResponseError::ApiError(Box::new(e))
     }
 }
 

@@ -1,6 +1,6 @@
 //! Paypal object definitions used by the payments api.
 
-use derive_builder::Builder;
+use crate::payload::payload;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
@@ -304,49 +304,53 @@ pub struct Refund {
     pub update_time: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-/// The options of a capture. The default captures the full authorized amount.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct CapturePayload {
-    /// The API caller-provided external invoice number for this order.
-    pub invoice_id: Option<String>,
-    /// An informational note about this settlement. Appears in both the payer's transaction history and the emails that the payer receives.
-    pub note_to_payer: Option<String>,
-    /// The amount to capture. If you omit it, the full authorized amount is captured.
-    pub amount: Option<Money>,
-    /// Indicates whether you can make additional captures against the authorized payment.
-    /// Set to `true` if you do not intend to capture additional payments against the authorization.
-    pub final_capture: Option<bool>,
-    /// Any additional payment instructions for PayPal Commerce Platform customers.
-    pub payment_instruction: Option<PaymentInstruction>,
-    /// The payment descriptor on the payer's account statement.
-    pub soft_descriptor: Option<String>,
+payload! {
+    /// The options of a capture. The default captures the full authorized amount.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct CapturePayload {
+        optional:
+        /// The API caller-provided external invoice number for this order.
+        pub invoice_id: String,
+        /// An informational note about this settlement. Appears in both the payer's transaction history and the emails that the payer receives.
+        pub note_to_payer: String,
+        /// The amount to capture. If you omit it, the full authorized amount is captured.
+        pub amount: Money,
+        /// Indicates whether you can make additional captures against the authorized payment.
+        /// Set to `true` if you do not intend to capture additional payments against the authorization.
+        pub final_capture: bool,
+        /// Any additional payment instructions for PayPal Commerce Platform customers.
+        pub payment_instruction: PaymentInstruction,
+        /// The payment descriptor on the payer's account statement.
+        pub soft_descriptor: String,
+    }
 }
 
-/// The options of a refund. The default refunds the full captured amount.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct RefundPayload {
-    /// The amount to refund. If you omit it, the captured amount minus previous refunds is refunded.
-    pub amount: Option<Money>,
-    /// The API caller-provided external ID.
-    pub custom_id: Option<String>,
-    /// The API caller-provided external invoice number for this order.
-    pub invoice_id: Option<String>,
-    /// The reason for the refund. Appears in both the payer's transaction history and the emails that the payer receives.
-    pub note_to_payer: Option<String>,
-    /// Any additional payment instructions for PayPal Commerce Platform customers.
-    pub payment_instruction: Option<PaymentInstruction>,
+payload! {
+    /// The options of a refund. The default refunds the full captured amount.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct RefundPayload {
+        optional:
+        /// The amount to refund. If you omit it, the captured amount minus previous refunds is refunded.
+        pub amount: Money,
+        /// The API caller-provided external ID.
+        pub custom_id: String,
+        /// The API caller-provided external invoice number for this order.
+        pub invoice_id: String,
+        /// The reason for the refund. Appears in both the payer's transaction history and the emails that the payer receives.
+        pub note_to_payer: String,
+        /// Any additional payment instructions for PayPal Commerce Platform customers.
+        pub payment_instruction: PaymentInstruction,
+    }
 }
 
-/// The options of a reauthorization. The default reauthorizes the original amount.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone)]
-pub struct ReauthorizePayload {
-    /// The amount to reauthorize.
-    pub amount: Option<Money>,
+payload! {
+    /// The options of a reauthorization. The default reauthorizes the original amount.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct ReauthorizePayload {
+        optional:
+        /// The amount to reauthorize.
+        pub amount: Money,
+    }
 }
 
 /// More details about a payment.
@@ -383,4 +387,18 @@ pub struct ProcessorResponse {
     pub cvv_code: Option<String>,
     /// Whether and how to try a declined payment again.
     pub payment_advice_code: Option<String>,
+}
+
+impl RefundPayload {
+    /// Refunds a part of the payment.
+    pub fn partial(amount: Money) -> Self {
+        Self::new().amount(amount)
+    }
+}
+
+impl CapturePayload {
+    /// Captures a part of the authorized amount. More can be captured later.
+    pub fn partial(amount: Money) -> Self {
+        Self::new().amount(amount).final_capture(false)
+    }
 }

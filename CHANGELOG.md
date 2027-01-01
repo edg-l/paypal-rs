@@ -14,9 +14,24 @@
 - The order id of a capture, in `supplementary_data`, and the answer of the card issuer, in `processor_response`.
 - `url` and `image_url` of an order item, and `PatchOperation::replace`.
 
+- Shortcuts for common payloads, such as `OrderPayload::capture`, `BillingCycle::monthly` and `RefundPayload::partial`.
+- `request_id` on every call that PayPal can protect from being performed twice. The client repeats those calls and the ones
+  that only read after a network or server error, up to `Client::max_retries` times.
+- `Client::fetch_all` returns the items of all pages of a list.
+- `issue` of `ResponseError` and `PaypalError`, and a readable message for both.
+
 ### Changed
 
-- The fields of `OrderPaymentSource`, `PaymentCard`, `PayerName` and `ShippingDetailName` are `Option`.
+- Each api has one module with everything it needs. `paypal_rs::orders` replaces `api::orders` and `data::orders`, and
+  the others follow: `payments`, `invoices` and `common`.
+- The `...Builder` types are gone. `OrderPayload::new(..).payer(..)` replaces `OrderPayloadBuilder::default()..build()?`.
+  A missing required field is now a compile error.
+- Optional payloads and queries are not part of `new`, as in `SendInvoice::new(id).payload(..)`.
+- `request_id` of a call replaces `HeaderParams::request_id`. `PageQuery` replaces `Query`.
+- `PaymentSource` is the payment source of an order, for creating and for capturing it. `OrderPayment` replaces
+  `PaymentSourceBody`.
+- `PaypalError::details` is a list of `ErrorDetail`.
+- The fields of `PaymentCard`, `PayerName` and `ShippingDetailName` are `Option`.
 - `StoredCredential` belongs to `PaymentCard`, where PayPal expects it, and no longer to `OrderPaymentSource`.
 - `PaymentSourceResponse` has `apple_pay` instead of `wallet`.
 - Status enums have an `Unknown` variant. A new status of PayPal no longer makes the whole response unreadable.

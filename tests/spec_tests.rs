@@ -2,7 +2,7 @@
 //!
 //! `scripts/spec_samples.py` makes the samples from <https://github.com/paypal/paypal-rest-api-specifications>.
 
-use paypal_rs::data::{orders::*, payment::*, payouts::*, products::*, subscriptions::*, vault::*, webhooks::*};
+use paypal_rs::{orders::*, payments::*, payouts::*, subscriptions::*, vault::*, webhooks::*};
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::Value;
 
@@ -52,7 +52,7 @@ fn types_match_the_spec() {
     for Samples { rust_type, samples } in &all {
         let round_trip = match rust_type.as_str() {
             "OrderPayload" => round_trip::<OrderPayload>,
-            "OrderPaymentSource" => round_trip::<OrderPaymentSource>,
+            "PaymentSource" => round_trip::<PaymentSource>,
             "PaymentSourceResponse" => round_trip::<PaymentSourceResponse>,
             "Order" => round_trip::<Order>,
             "CapturePayload" => round_trip::<CapturePayload>,

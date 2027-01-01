@@ -3,10 +3,7 @@
 //! Run it with `cargo test --test sandbox -- --ignored`. It deletes or cancels what it creates where PayPal allows that.
 
 use color_eyre::Result;
-use paypal_rs::api::{invoice::*, orders::*, products::*, subscriptions::*, vault::*, webhooks::*};
-use paypal_rs::data::common::{Currency, Money, PageQuery, PatchOperation};
-use paypal_rs::data::{invoice, orders::*, products::*, subscriptions::*, vault::*, webhooks::*};
-use paypal_rs::{Client, PaypalEnv, Query};
+use paypal_rs::{invoices, orders::*, subscriptions::*, vault::*, webhooks::*, Client, PaypalEnv};
 use serde_json::json;
 
 const RETURN_URL: &str = "https://example.com/return";
@@ -26,17 +23,7 @@ fn client() -> Client {
 #[ignore = "needs sandbox credentials"]
 async fn order() -> Result<()> {
     let client = client();
-    let context = PaypalExperienceContextBuilder::default()
-        .return_url(RETURN_URL)
-        .cancel_url(CANCEL_URL)
-        .user_action(UserAction::PayNow)
-        .build()?;
-    let wallet = PaypalWalletBuilder::default().experience_context(context).build()?;
-    let payload = OrderPayloadBuilder::default()
-        .intent(Intent::Capture)
-        .purchase_units(vec![PurchaseUnit::new(Amount::eur("10.00"))])
-        .payment_source(OrderPaymentSourceBuilder::default().paypal(wallet).build()?)
-        .build()?;
+    let payload = OrderPayload::capture(Money::eur("10.00")).paypal(RETURN_URL, CANCEL_URL);
     let order = client.execute(&CreateOrder::new(payload)).await?;
     assert_eq!(order.status, OrderStatus::PayerActionRequired);
     assert!(order.approval_url().is_some());
@@ -56,41 +43,21 @@ async fn order() -> Result<()> {
 #[ignore = "needs sandbox credentials"]
 async fn subscription() -> Result<()> {
     let client = client();
-    let product = ProductPayloadBuilder::default()
-        .name("paypal-rs test")
-        .product_type(ProductType::Digital)
-        .build()?;
+    let product = ProductPayload::new("paypal-rs test", ProductType::Digital);
     let product = client.execute(&CreateProduct::new(product)).await?;
     client.execute(&GetProduct::new(&product.id)).await?;
-    client.execute(&ListProducts::new(PageQuery::default())).await?;
+    let products = client.fetch_all(&ListProducts::new()).await?;
+    assert!(products.iter().any(|other| other.id == product.id));
 
-    let monthly = BillingCycleBuilder::default()
-        .frequency(FrequencyBuilder::default().interval_unit(IntervalUnit::Month).build()?)
-        .tenure_type(TenureType::Regular)
-        .sequence(1u32)
-        .pricing_scheme(
-            PricingSchemeBuilder::default()
-                .fixed_price(Money::eur("5.00"))
-                .build()?,
-        )
-        .total_cycles(0u32)
-        .build()?;
-    let plan = PlanPayloadBuilder::default()
-        .product_id(&product.id)
-        .name("Monthly")
-        .billing_cycles(vec![monthly])
-        .payment_preferences(PaymentPreferences::default())
-        .build()?;
+    let cycles = [
+        BillingCycle::free_trial(IntervalUnit::Week, 2),
+        BillingCycle::monthly(Money::eur("5.00")).sequence(2),
+    ];
+    let plan = PlanPayload::new(&product.id, "Monthly", cycles);
     let plan = client.execute(&CreatePlan::new(plan)).await?;
 
-    let context = SubscriptionContextBuilder::default()
-        .return_url(RETURN_URL)
-        .cancel_url(CANCEL_URL)
-        .build()?;
-    let payload = SubscriptionPayloadBuilder::default()
-        .plan_id(&plan.id)
-        .application_context(context)
-        .build()?;
+    let context = SubscriptionContext::new(RETURN_URL, CANCEL_URL);
+    let payload = SubscriptionPayload::new(&plan.id).application_context(context);
     let subscription = client.execute(&CreateSubscription::new(payload)).await?;
     assert_eq!(subscription.status, SubscriptionStatus::ApprovalPending);
     assert!(subscription.approval_url().is_some());
@@ -107,18 +74,14 @@ async fn subscription() -> Result<()> {
 async fn webhook() -> Result<()> {
     let client = client();
     let url = format!("https://example.com/paypal-rs/{}", std::process::id());
-    let payload = WebhookPayload::new(&url, ["PAYMENT.CAPTURE.COMPLETED"]);
+    let payload = WebhookPayload::new(url, ["PAYMENT.CAPTURE.COMPLETED"]);
     let webhook = client.execute(&CreateWebhook::new(payload)).await?;
     let listed = client.execute(&ListWebhooks::new()).await?;
     client.execute(&DeleteWebhook::new(&webhook.id)).await?;
     assert!(listed.webhooks.iter().any(|other| other.id == webhook.id));
 
     assert!(!client.execute(&ListEventTypes::new()).await?.event_types.is_empty());
-    for event in client
-        .execute(&ListWebhookEvents::new(EventQuery::default()))
-        .await?
-        .events
-    {
+    for event in client.execute(&ListWebhookEvents::new()).await?.events {
         event.typed_resource()?;
     }
     Ok(())
@@ -128,16 +91,7 @@ async fn webhook() -> Result<()> {
 #[ignore = "needs sandbox credentials"]
 async fn setup_token() -> Result<()> {
     let client = client();
-    let context = SetupContextBuilder::default()
-        .return_url(RETURN_URL)
-        .cancel_url(CANCEL_URL)
-        .build()?;
-    let wallet = SetupWalletBuilder::default()
-        .usage_type(UsageType::Merchant)
-        .experience_context(context)
-        .build()?;
-    let source = SetupPaymentSourceBuilder::default().paypal(wallet).build()?;
-    let payload = SetupTokenPayloadBuilder::default().payment_source(source).build()?;
+    let payload = SetupTokenPayload::paypal(RETURN_URL, CANCEL_URL);
     let token = client.execute(&CreateSetupToken::new(payload)).await?;
     assert_eq!(token.status, Some(SetupTokenStatus::PayerActionRequired));
     assert!(token.approval_url().is_some());
@@ -149,21 +103,13 @@ async fn setup_token() -> Result<()> {
 #[ignore = "needs sandbox credentials"]
 async fn invoice() -> Result<()> {
     let client = client();
-    let payload = invoice::InvoicePayloadBuilder::default()
-        .detail(
-            invoice::InvoiceDetailBuilder::default()
-                .currency_code(Currency::EUR)
-                .build()?,
-        )
-        .items(vec![invoice::ItemBuilder::default()
-            .name("Mug")
-            .unit_amount(Money::eur("10.00"))
-            .quantity("1")
-            .build()?])
-        .build()?;
-    let draft = client.execute(&CreateDraftInvoice::new(payload)).await?;
-    client.execute(&GetInvoice::new(&draft.id)).await?;
-    client.execute(&ListInvoices::new(Query::default())).await?;
-    client.execute(&DeleteInvoice::new(&draft.id)).await?;
+    let payload = invoices::InvoicePayload::new(
+        invoices::InvoiceDetail::new(Currency::EUR),
+        [invoices::Item::new("Mug", "1", Money::eur("10.00"))],
+    );
+    let draft = client.execute(&invoices::CreateDraftInvoice::new(payload)).await?;
+    client.execute(&invoices::GetInvoice::new(&draft.id)).await?;
+    client.execute(&invoices::ListInvoices::new()).await?;
+    client.execute(&invoices::DeleteInvoice::new(&draft.id)).await?;
     Ok(())
 }

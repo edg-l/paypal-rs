@@ -1,6 +1,6 @@
 //! Paypal object definitions used by the subscriptions api.
 
-use derive_builder::Builder;
+use crate::payload::{payload, IntoField};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
@@ -9,31 +9,29 @@ use super::orders::{PayerName, PaymentMethod, Phone, ShippingDetail, ShippingPre
 use super::payment::CaptureStatus;
 use super::payment_source::{CardResponse, PaymentCard};
 
-/// A plan to create.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PlanPayload {
-    /// The id of the product.
-    pub product_id: String,
-    /// The name of the plan.
-    pub name: String,
-    /// The trial and regular billing cycles. A plan has at most two trial cycles and one regular cycle.
-    pub billing_cycles: Vec<BillingCycle>,
-    /// What happens around payments.
-    pub payment_preferences: PaymentPreferences,
-    /// The first status: [PlanStatus::Created] or [PlanStatus::Active], which is the default.
-    #[builder(default)]
-    pub status: Option<PlanStatus>,
-    /// The description of the plan.
-    #[builder(default)]
-    pub description: Option<String>,
-    /// The tax.
-    #[builder(default)]
-    pub taxes: Option<Taxes>,
-    /// Whether a subscription can have a quantity.
-    #[builder(default)]
-    pub quantity_supported: Option<bool>,
+payload! {
+    /// A plan to create.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PlanPayload {
+        /// The id of the product.
+        pub product_id: String,
+        /// The name of the plan.
+        pub name: String,
+        /// The trial and regular billing cycles. A plan has at most two trial cycles and one regular cycle.
+        pub billing_cycles: Vec<BillingCycle>,
+        default:
+        /// What happens around payments.
+        pub payment_preferences: PaymentPreferences,
+        optional:
+        /// The first status: [PlanStatus::Created] or [PlanStatus::Active], which is the default.
+        pub status: PlanStatus,
+        /// The description of the plan.
+        pub description: String,
+        /// The tax.
+        pub taxes: Taxes,
+        /// Whether a subscription can have a quantity.
+        pub quantity_supported: bool,
+    }
 }
 
 /// A plan, which says how much a subscription costs and when it is paid.
@@ -100,38 +98,38 @@ pub struct PlanList {
     pub links: Vec<LinkDescription>,
 }
 
-/// Selects which plans to list.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PlanQuery {
-    /// Lists only the plans of this product.
-    pub product_id: Option<String>,
-    /// The number of items on a page.
-    pub page_size: Option<u32>,
-    /// The number of the page, starting at 1.
-    pub page: Option<u32>,
-    /// Whether to return the total number of items and pages.
-    pub total_required: Option<bool>,
+payload! {
+    /// Selects which plans to list.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PlanQuery {
+        optional:
+        /// Lists only the plans of this product.
+        pub product_id: String,
+        /// The number of items on a page.
+        pub page_size: u32,
+        /// The number of the page, starting at 1.
+        pub page: u32,
+        /// Whether to return the total number of items and pages.
+        pub total_required: bool,
+    }
 }
 
-/// A period of a plan that repeats at a fixed interval.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct BillingCycle {
-    /// How often this cycle is billed.
-    pub frequency: Frequency,
-    /// Whether this is a trial.
-    pub tenure_type: TenureType,
-    /// The order in which this cycle runs, starting at 1.
-    pub sequence: u32,
-    /// The price. Omit it for a free trial.
-    #[builder(default)]
-    pub pricing_scheme: Option<PricingScheme>,
-    /// How often this cycle repeats. 0 means without end, for a regular cycle. The default is 1.
-    #[builder(default)]
-    pub total_cycles: Option<u32>,
+payload! {
+    /// A period of a plan that repeats at a fixed interval.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct BillingCycle {
+        /// How often this cycle is billed.
+        pub frequency: Frequency,
+        /// Whether this is a trial.
+        pub tenure_type: TenureType,
+        /// The order in which this cycle runs, starting at 1.
+        pub sequence: u32,
+        optional:
+        /// The price. Omit it for a free trial.
+        pub pricing_scheme: PricingScheme,
+        /// How often this cycle repeats. 0 means without end, for a regular cycle. The default is 1.
+        pub total_cycles: u32,
+    }
 }
 
 /// Whether a billing cycle is a trial.
@@ -148,16 +146,16 @@ pub enum TenureType {
     Unknown,
 }
 
-/// How often a cycle is billed.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct Frequency {
-    /// The unit of the interval.
-    pub interval_unit: IntervalUnit,
-    /// The number of units between two bills. The default is 1.
-    #[builder(default)]
-    pub interval_count: Option<u32>,
+payload! {
+    /// How often a cycle is billed.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct Frequency {
+        /// The unit of the interval.
+        pub interval_unit: IntervalUnit,
+        optional:
+        /// The number of units between two bills. The default is 1.
+        pub interval_count: u32,
+    }
 }
 
 /// The unit of a billing interval.
@@ -178,23 +176,24 @@ pub enum IntervalUnit {
     Unknown,
 }
 
-/// The price of a billing cycle.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PricingScheme {
-    /// The price of each bill.
-    pub fixed_price: Option<Money>,
-    /// How tiers apply to the quantity.
-    pub pricing_model: Option<PricingModel>,
-    /// The prices for each range of quantities.
-    pub tiers: Option<Vec<PricingTier>>,
-    /// The version. Set by PayPal.
-    pub version: Option<u32>,
-    /// The date and time of creation. Set by PayPal.
-    pub create_time: Option<chrono::DateTime<chrono::Utc>>,
-    /// The date and time of the last update. Set by PayPal.
-    pub update_time: Option<chrono::DateTime<chrono::Utc>>,
+payload! {
+    /// The price of a billing cycle.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PricingScheme {
+        optional:
+        /// The price of each bill.
+        pub fixed_price: Money,
+        /// How tiers apply to the quantity.
+        pub pricing_model: PricingModel,
+        /// The prices for each range of quantities.
+        pub tiers: Vec<PricingTier>,
+        /// The version. Set by PayPal.
+        pub version: u32,
+        /// The date and time of creation. Set by PayPal.
+        pub create_time: chrono::DateTime<chrono::Utc>,
+        /// The date and time of the last update. Set by PayPal.
+        pub update_time: chrono::DateTime<chrono::Utc>,
+    }
 }
 
 /// How price tiers apply to the quantity.
@@ -211,33 +210,34 @@ pub enum PricingModel {
     Unknown,
 }
 
-/// The price for a range of quantities.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PricingTier {
-    /// The first quantity of the tier.
-    pub starting_quantity: String,
-    /// The last quantity of the tier. Omit it for the last tier.
-    #[builder(default)]
-    pub ending_quantity: Option<String>,
-    /// The price.
-    pub amount: Money,
+payload! {
+    /// The price for a range of quantities.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PricingTier {
+        /// The first quantity of the tier.
+        pub starting_quantity: String,
+        /// The price.
+        pub amount: Money,
+        optional:
+        /// The last quantity of the tier. Omit it for the last tier.
+        pub ending_quantity: String,
+    }
 }
 
-/// What happens around the payments of a subscription.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PaymentPreferences {
-    /// Whether to add an unpaid amount to the next bill. The default is `true`.
-    pub auto_bill_outstanding: Option<bool>,
-    /// The fee at the start.
-    pub setup_fee: Option<Money>,
-    /// What happens when the payment of the setup fee fails.
-    pub setup_fee_failure_action: Option<SetupFeeFailureAction>,
-    /// The number of failed payments after which the subscription is suspended. The default is 0, which never suspends it.
-    pub payment_failure_threshold: Option<u32>,
+payload! {
+    /// What happens around the payments of a subscription.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PaymentPreferences {
+        optional:
+        /// Whether to add an unpaid amount to the next bill. The default is `true`.
+        pub auto_bill_outstanding: bool,
+        /// The fee at the start.
+        pub setup_fee: Money,
+        /// What happens when the payment of the setup fee fails.
+        pub setup_fee_failure_action: SetupFeeFailureAction,
+        /// The number of failed payments after which the subscription is suspended. The default is 0, which never suspends it.
+        pub payment_failure_threshold: u32,
+    }
 }
 
 /// What happens when the payment of a setup fee fails.
@@ -254,89 +254,82 @@ pub enum SetupFeeFailureAction {
     Unknown,
 }
 
-/// The tax on a plan.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct Taxes {
-    /// The tax percentage.
-    pub percentage: Option<String>,
-    /// Whether the price already includes the tax. The default is `true`.
-    pub inclusive: Option<bool>,
+payload! {
+    /// The tax on a plan.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct Taxes {
+        optional:
+        /// The tax percentage.
+        pub percentage: String,
+        /// Whether the price already includes the tax. The default is `true`.
+        pub inclusive: bool,
+    }
 }
 
-/// The new prices of a plan.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PricingUpdate {
-    /// The new price of each billing cycle.
-    pub pricing_schemes: Vec<PricingSchemeUpdate>,
+payload! {
+    /// The new prices of a plan.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PricingUpdate {
+        /// The new price of each billing cycle.
+        pub pricing_schemes: Vec<PricingSchemeUpdate>,
+    }
 }
 
-/// The new price of a billing cycle.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PricingSchemeUpdate {
-    /// The sequence of the billing cycle.
-    pub billing_cycle_sequence: u32,
-    /// The new price.
-    pub pricing_scheme: PricingScheme,
+payload! {
+    /// The new price of a billing cycle.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PricingSchemeUpdate {
+        /// The sequence of the billing cycle.
+        pub billing_cycle_sequence: u32,
+        /// The new price.
+        pub pricing_scheme: PricingScheme,
+    }
 }
 
-/// A subscription to create.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct SubscriptionPayload {
-    /// The id of the plan.
-    pub plan_id: String,
-    /// How the approval pages look and where they return to.
-    #[builder(default)]
-    pub application_context: Option<SubscriptionContext>,
-    /// Who subscribes.
-    #[builder(default)]
-    pub subscriber: Option<SubscriberPayload>,
-    /// The start. The default is now.
-    #[builder(default)]
-    pub start_time: Option<chrono::DateTime<chrono::Utc>>,
-    /// The quantity of the product.
-    #[builder(default)]
-    pub quantity: Option<String>,
-    /// The shipping charges.
-    #[builder(default)]
-    pub shipping_amount: Option<Money>,
-    /// Your own id of the subscription.
-    #[builder(default)]
-    pub custom_id: Option<String>,
-    /// Replaces parts of the plan for this subscription.
-    #[builder(default)]
-    pub plan: Option<PlanOverride>,
+payload! {
+    /// A subscription to create.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct SubscriptionPayload {
+        /// The id of the plan.
+        pub plan_id: String,
+        optional:
+        /// How the approval pages look and where they return to.
+        pub application_context: SubscriptionContext,
+        /// Who subscribes.
+        pub subscriber: SubscriberPayload,
+        /// The start. The default is now.
+        pub start_time: chrono::DateTime<chrono::Utc>,
+        /// The quantity of the product.
+        pub quantity: String,
+        /// The shipping charges.
+        pub shipping_amount: Money,
+        /// Your own id of the subscription.
+        pub custom_id: String,
+        /// Replaces parts of the plan for this subscription.
+        pub plan: PlanOverride,
+    }
 }
 
-/// Customizes the approval of a subscription.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct SubscriptionContext {
-    /// The page where the buyer returns after approving.
-    pub return_url: String,
-    /// The page where the buyer returns after cancelling.
-    pub cancel_url: String,
-    /// The name to show instead of the business name of the PayPal account.
-    #[builder(default)]
-    pub brand_name: Option<String>,
-    /// The BCP 47-formatted locale of the PayPal pages, such as `es-ES`.
-    #[builder(default)]
-    pub locale: Option<String>,
-    /// Where the shipping address comes from.
-    #[builder(default)]
-    pub shipping_preference: Option<ShippingPreference>,
-    /// Whether the button says Continue or Subscribe Now.
-    #[builder(default)]
-    pub user_action: Option<SubscriptionUserAction>,
-    /// Which payment methods to accept.
-    #[builder(default)]
-    pub payment_method: Option<PaymentMethod>,
+payload! {
+    /// Customizes the approval of a subscription.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct SubscriptionContext {
+        /// The page where the buyer returns after approving.
+        pub return_url: String,
+        /// The page where the buyer returns after cancelling.
+        pub cancel_url: String,
+        optional:
+        /// The name to show instead of the business name of the PayPal account.
+        pub brand_name: String,
+        /// The BCP 47-formatted locale of the PayPal pages, such as `es-ES`.
+        pub locale: String,
+        /// Where the shipping address comes from.
+        pub shipping_preference: ShippingPreference,
+        /// Whether the button says Continue or Subscribe Now.
+        pub user_action: SubscriptionUserAction,
+        /// Which payment methods to accept.
+        pub payment_method: PaymentMethod,
+    }
 }
 
 /// What the button on the approval page does.
@@ -353,30 +346,32 @@ pub enum SubscriptionUserAction {
     Unknown,
 }
 
-/// Who subscribes.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct SubscriberPayload {
-    /// The name.
-    pub name: Option<PayerName>,
-    /// The email address.
-    pub email_address: Option<String>,
-    /// The phone number.
-    pub phone: Option<Phone>,
-    /// The shipping address.
-    pub shipping_address: Option<ShippingDetail>,
-    /// The card, if the subscription is not paid from a PayPal account.
-    pub payment_source: Option<SubscriberCard>,
+payload! {
+    /// Who subscribes.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct SubscriberPayload {
+        optional:
+        /// The name.
+        pub name: PayerName,
+        /// The email address.
+        pub email_address: String,
+        /// The phone number.
+        pub phone: Phone,
+        /// The shipping address.
+        pub shipping_address: ShippingDetail,
+        /// The card, if the subscription is not paid from a PayPal account.
+        pub payment_source: SubscriberCard,
+    }
 }
 
-/// The card that pays for a subscription.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct SubscriberCard {
-    /// The card.
-    pub card: Option<PaymentCard>,
+payload! {
+    /// The card that pays for a subscription.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct SubscriberCard {
+        optional:
+        /// The card.
+        pub card: PaymentCard,
+    }
 }
 
 /// Who has a subscription.
@@ -405,32 +400,32 @@ pub struct SubscriberCardResponse {
     pub card: Option<CardResponse>,
 }
 
-/// Replaces parts of a plan for one subscription.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PlanOverride {
-    /// The changed billing cycles.
-    pub billing_cycles: Option<Vec<BillingCycleOverride>>,
-    /// What happens around payments.
-    pub payment_preferences: Option<PaymentPreferences>,
-    /// The tax.
-    pub taxes: Option<Taxes>,
+payload! {
+    /// Replaces parts of a plan for one subscription.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PlanOverride {
+        optional:
+        /// The changed billing cycles.
+        pub billing_cycles: Vec<BillingCycleOverride>,
+        /// What happens around payments.
+        pub payment_preferences: PaymentPreferences,
+        /// The tax.
+        pub taxes: Taxes,
+    }
 }
 
-/// Replaces parts of a billing cycle for one subscription.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct BillingCycleOverride {
-    /// The sequence of the billing cycle to change.
-    pub sequence: u32,
-    /// The new price.
-    #[builder(default)]
-    pub pricing_scheme: Option<PricingScheme>,
-    /// How often the cycle repeats.
-    #[builder(default)]
-    pub total_cycles: Option<u32>,
+payload! {
+    /// Replaces parts of a billing cycle for one subscription.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct BillingCycleOverride {
+        /// The sequence of the billing cycle to change.
+        pub sequence: u32,
+        optional:
+        /// The new price.
+        pub pricing_scheme: PricingScheme,
+        /// How often the cycle repeats.
+        pub total_cycles: u32,
+    }
 }
 
 /// A subscription.
@@ -561,23 +556,24 @@ pub struct FailedPayment {
     pub next_payment_retry_time: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-/// Moves a subscription to another plan or quantity.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct SubscriptionRevision {
-    /// The id of the new plan.
-    pub plan_id: Option<String>,
-    /// The quantity of the product.
-    pub quantity: Option<String>,
-    /// The shipping charges.
-    pub shipping_amount: Option<Money>,
-    /// The shipping address.
-    pub shipping_address: Option<ShippingDetail>,
-    /// How the approval pages look and where they return to.
-    pub application_context: Option<SubscriptionContext>,
-    /// Replaces parts of the plan for this subscription.
-    pub plan: Option<PlanOverride>,
+payload! {
+    /// Moves a subscription to another plan or quantity.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct SubscriptionRevision {
+        optional:
+        /// The id of the new plan.
+        pub plan_id: String,
+        /// The quantity of the product.
+        pub quantity: String,
+        /// The shipping charges.
+        pub shipping_amount: Money,
+        /// The shipping address.
+        pub shipping_address: ShippingDetail,
+        /// How the approval pages look and where they return to.
+        pub application_context: SubscriptionContext,
+        /// Replaces parts of the plan for this subscription.
+        pub plan: PlanOverride,
+    }
 }
 
 /// A subscription after a revision, which the buyer may have to approve.
@@ -608,34 +604,27 @@ impl RevisedSubscription {
     }
 }
 
-/// Why a subscription changes its status.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct SubscriptionReason {
-    /// The reason.
-    pub reason: String,
-}
-
-impl SubscriptionReason {
-    /// New constructor.
-    pub fn new(reason: impl ToString) -> Self {
-        Self {
-            reason: reason.to_string(),
-        }
+payload! {
+    /// Why a subscription changes its status.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct SubscriptionReason {
+        /// The reason.
+        pub reason: String,
     }
 }
 
-/// Collects the unpaid amount of a subscription.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct SubscriptionCapture {
-    /// The reason.
-    pub note: String,
-    /// What to collect.
-    #[builder(default)]
-    pub capture_type: SubscriptionCaptureType,
-    /// The amount.
-    pub amount: Money,
+payload! {
+    /// Collects the unpaid amount of a subscription.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct SubscriptionCapture {
+        /// The reason.
+        pub note: String,
+        /// The amount.
+        pub amount: Money,
+        default:
+        /// What to collect.
+        pub capture_type: SubscriptionCaptureType,
+    }
 }
 
 /// What to collect from a subscriber.
@@ -648,14 +637,15 @@ pub enum SubscriptionCaptureType {
     OutstandingBalance,
 }
 
-/// Selects the transactions in a period.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct TransactionQuery {
-    /// The start of the period.
-    pub start_time: chrono::DateTime<chrono::Utc>,
-    /// The end of the period.
-    pub end_time: chrono::DateTime<chrono::Utc>,
+payload! {
+    /// Selects the transactions in a period.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct TransactionQuery {
+        /// The start of the period.
+        pub start_time: chrono::DateTime<chrono::Utc>,
+        /// The end of the period.
+        pub end_time: chrono::DateTime<chrono::Utc>,
+    }
 }
 
 /// A payment of a subscription.
@@ -708,4 +698,39 @@ pub struct TransactionList {
     /// An array of related HATEOAS links.
     #[serde(default)]
     pub links: Vec<LinkDescription>,
+}
+
+impl IntoField<SubscriptionReason> for &str {
+    fn into_field(self) -> SubscriptionReason {
+        SubscriptionReason::new(self)
+    }
+}
+
+impl IntoField<SubscriptionReason> for String {
+    fn into_field(self) -> SubscriptionReason {
+        SubscriptionReason::new(self)
+    }
+}
+
+impl BillingCycle {
+    /// Bills the price every month until the subscription is cancelled.
+    pub fn monthly(price: Money) -> Self {
+        Self::regular(IntervalUnit::Month, price)
+    }
+
+    /// Bills the price every year until the subscription is cancelled.
+    pub fn yearly(price: Money) -> Self {
+        Self::regular(IntervalUnit::Year, price)
+    }
+
+    /// Is free for a number of days, weeks or months. Put it first, and give the next cycle the `sequence` 2.
+    pub fn free_trial(unit: IntervalUnit, count: u32) -> Self {
+        Self::new(Frequency::new(unit).interval_count(count), TenureType::Trial, 1).total_cycles(1)
+    }
+
+    fn regular(unit: IntervalUnit, price: Money) -> Self {
+        Self::new(Frequency::new(unit), TenureType::Regular, 1)
+            .pricing_scheme(PricingScheme::new().fixed_price(price))
+            .total_cycles(0)
+    }
 }

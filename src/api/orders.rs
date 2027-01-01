@@ -1,188 +1,24 @@
-//! An order represents a payment between two or more parties. Use the Orders API to create, update, retrieve, authorize, and capture orders.
+//! Use the Orders API to create, update, retrieve, authorize, and capture orders.
 //!
-//! <https://developer.paypal.com/docs/api/orders/v2/>
+//! Reference: <https://developer.paypal.com/docs/api/orders/v2/>
 
-use std::borrow::Cow;
+use crate::data::{common::*, orders::*};
+use crate::endpoint::endpoint;
 
-use derive_builder::Builder;
-use serde::Serialize;
-
-use crate::{
-    data::orders::{Order, OrderPayload, PatchOperation},
-    endpoint::{endpoint, Endpoint},
-};
-
-/// Creates an order.
-#[derive(Debug)]
-pub struct CreateOrder {
-    /// The order payload.
-    pub order: OrderPayload,
-}
-
-impl CreateOrder {
-    /// New constructor.
-    pub fn new(order: OrderPayload) -> Self {
-        Self { order }
+endpoint! {
+    /// Creates an order. Send the buyer to its [approval page](Order::approval_url) next.
+    POST "/v2/checkout/orders" => Order,
+    CreateOrder {
+        body payload: OrderPayload,
+        idempotent request_id,
     }
 }
 
-impl Endpoint for CreateOrder {
-    type Query = ();
-
-    type Body = OrderPayload;
-
-    type Response = Order;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Borrowed("/v2/checkout/orders")
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.order.clone())
-    }
-}
-
-/// Query an order by id.
-#[derive(Debug)]
-pub struct ShowOrderDetails {
-    /// The order id.
-    pub order_id: String,
-}
-
-impl ShowOrderDetails {
-    /// New constructor.
-    pub fn new(order_id: &str) -> Self {
-        Self {
-            order_id: order_id.to_string(),
-        }
-    }
-}
-
-impl Endpoint for ShowOrderDetails {
-    type Query = ();
-
-    type Body = ();
-
-    type Response = Order;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/checkout/orders/{}", self.order_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::GET
-    }
-}
-
-/// The payment source used to fund the payment.
-#[derive(Debug, Serialize, Builder, Clone)]
-pub struct PaymentSourceToken {
-    /// The PayPal-generated ID for the token.
-    pub id: String,
-    /// The tokenization method that generated the ID.
-    ///
-    /// Can only be BILLING_AGREEMENT.
-    pub r#type: String,
-}
-
-/// Payment source used in the capture order endpoint.
-#[derive(Debug, Serialize, Builder, Clone)]
-pub struct PaymentSource {
-    /// The tokenized payment source to fund a payment.
-    pub token: PaymentSourceToken,
-}
-
-/// The capture order endpoint body.
-#[derive(Debug, Serialize, Clone, Default)]
-pub struct PaymentSourceBody {
-    /// The payment source definition.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub payment_source: Option<PaymentSource>,
-}
-
-/// Captures payment for an order. To successfully capture payment for an order,
-/// the buyer must first approve the order or a valid payment_source must be provided in the request.
-/// A buyer can approve the order upon being redirected to the rel:approve URL that was returned in the HATEOAS links in the create order response.
-#[derive(Debug, Clone, Builder)]
-pub struct CaptureOrder {
-    /// The id of the order.
-    pub order_id: String,
-    /// The endpoint body.
-    pub body: PaymentSourceBody,
-}
-
-impl CaptureOrder {
-    /// New constructor.
-    pub fn new(order_id: &str) -> Self {
-        Self {
-            order_id: order_id.to_string(),
-            body: PaymentSourceBody::default(),
-        }
-    }
-}
-
-impl Endpoint for CaptureOrder {
-    type Query = ();
-
-    type Body = PaymentSourceBody;
-
-    type Response = Order;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/checkout/orders/{}/capture", self.order_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.body.clone())
-    }
-}
-
-/// Authorizes payment for an order. To successfully authorize payment for an order,
-/// the buyer must first approve the order or a valid payment_source must be provided in the request.
-/// A buyer can approve the order upon being redirected to the rel:approve URL that was returned in the HATEOAS links in the create order response.
-#[derive(Debug)]
-pub struct AuthorizeOrder {
-    /// The order id.
-    order_id: String,
-    /// The endpoint body.
-    pub body: PaymentSourceBody,
-}
-
-impl AuthorizeOrder {
-    /// New constructor.
-    pub fn new(order_id: &str) -> Self {
-        Self {
-            order_id: order_id.to_string(),
-            body: PaymentSourceBody::default(),
-        }
-    }
-}
-
-impl Endpoint for AuthorizeOrder {
-    type Query = ();
-
-    type Body = PaymentSourceBody;
-
-    type Response = Order;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/checkout/orders/{}/authorize", self.order_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.body.clone())
+endpoint! {
+    /// Shows details for an order, by ID.
+    GET "/v2/checkout/orders/{}" => Order,
+    ShowOrderDetails {
+        path order_id: "The order id.",
     }
 }
 
@@ -192,5 +28,41 @@ endpoint! {
     UpdateOrder {
         path order_id: "The order id.",
         body operations: Vec<PatchOperation>,
+    }
+}
+
+endpoint! {
+    /// Captures the payment of an order, after the buyer approved it.
+    POST "/v2/checkout/orders/{}/capture" => Order,
+    CaptureOrder {
+        path order_id: "The order id.",
+        default_body payload: OrderPayment,
+        idempotent request_id,
+    }
+}
+
+endpoint! {
+    /// Authorizes the payment of an order, after the buyer approved it. Capture the authorization later to get the money.
+    POST "/v2/checkout/orders/{}/authorize" => Order,
+    AuthorizeOrder {
+        path order_id: "The order id.",
+        default_body payload: OrderPayment,
+        idempotent request_id,
+    }
+}
+
+impl CaptureOrder {
+    /// Pays with this instead of what the buyer approved, such as a saved payment method.
+    pub fn payment_source(mut self, payment_source: PaymentSource) -> Self {
+        self.payload.payment_source = Some(payment_source);
+        self
+    }
+}
+
+impl AuthorizeOrder {
+    /// Pays with this instead of what the buyer approved, such as a saved payment method.
+    pub fn payment_source(mut self, payment_source: PaymentSource) -> Self {
+        self.payload.payment_source = Some(payment_source);
+        self
     }
 }

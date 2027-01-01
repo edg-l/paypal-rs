@@ -1,6 +1,6 @@
 //! Paypal object definitions used by the webhooks api.
 
-use derive_builder::Builder;
+use crate::payload::{payload, IntoField};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_with::skip_serializing_none;
@@ -13,31 +13,16 @@ use super::products::Product;
 use super::subscriptions::{Plan, Subscription};
 use super::vault::PaymentToken;
 
-/// A webhook to create.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct WebhookPayload {
-    /// The address that receives the events. Has to be https on port 443.
-    pub url: String,
-    /// The events to receive.
-    pub event_types: Vec<EventType>,
-}
-
-impl WebhookPayload {
-    /// Creates a webhook that receives the named events, such as `PAYMENT.CAPTURE.COMPLETED`. The name `*` stands for all.
-    ///
-    /// <https://developer.paypal.com/api/rest/webhooks/event-names/>
-    pub fn new<T: ToString>(url: impl ToString, event_types: impl IntoIterator<Item = T>) -> Self {
-        Self {
-            url: url.to_string(),
-            event_types: event_types
-                .into_iter()
-                .map(|name| EventType {
-                    name: name.to_string(),
-                    ..Default::default()
-                })
-                .collect(),
-        }
+payload! {
+    /// A webhook to create.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct WebhookPayload {
+        /// The address that receives the events. Has to be https on port 443.
+        pub url: String,
+        /// The events to receive, such as `["PAYMENT.CAPTURE.COMPLETED"]`. The name `*` stands for all.
+        ///
+        /// <https://developer.paypal.com/api/rest/webhooks/event-names/>
+        pub event_types: Vec<EventType>,
     }
 }
 
@@ -182,48 +167,48 @@ pub struct WebhookEventList {
     pub links: Vec<LinkDescription>,
 }
 
-/// Selects which events to list.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct EventQuery {
-    /// The number of events to return.
-    pub page_size: Option<u32>,
-    /// The start of the period.
-    pub start_time: Option<chrono::DateTime<chrono::Utc>>,
-    /// The end of the period.
-    pub end_time: Option<chrono::DateTime<chrono::Utc>>,
-    /// Lists only the events about this transaction.
-    pub transaction_id: Option<String>,
-    /// Lists only events of this kind.
-    pub event_type: Option<String>,
+payload! {
+    /// Selects which events to list.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct EventQuery {
+        optional:
+        /// The number of events to return.
+        pub page_size: u32,
+        /// The start of the period.
+        pub start_time: chrono::DateTime<chrono::Utc>,
+        /// The end of the period.
+        pub end_time: chrono::DateTime<chrono::Utc>,
+        /// Lists only the events about this transaction.
+        pub transaction_id: String,
+        /// Lists only events of this kind.
+        pub event_type: String,
+    }
 }
 
-/// Which webhooks to send an event to again.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct ResendPayload {
-    /// The ids of the webhooks. The default is all that it was sent to before.
-    pub webhook_ids: Option<Vec<String>>,
+payload! {
+    /// Which webhooks to send an event to again.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct ResendPayload {
+        optional:
+        /// The ids of the webhooks. The default is all that it was sent to before.
+        pub webhook_ids: Vec<String>,
+    }
 }
 
-/// An event with made-up content to send. [Client::verify_webhook](crate::Client::verify_webhook) refuses it, because PayPal cannot verify such events.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct SimulatePayload {
-    /// The name of the event.
-    pub event_type: String,
-    /// The webhook that receives it. Required without a url.
-    #[builder(default)]
-    pub webhook_id: Option<String>,
-    /// The address that receives it. Required without a webhook id.
-    #[builder(default)]
-    pub url: Option<String>,
-    /// The version of the resource.
-    #[builder(default)]
-    pub resource_version: Option<String>,
+payload! {
+    /// An event with made-up content to send. [Client::verify_webhook](crate::Client::verify_webhook) refuses it, because PayPal cannot verify such events.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct SimulatePayload {
+        /// The name of the event.
+        pub event_type: String,
+        optional:
+        /// The webhook that receives it. Required without a url.
+        pub webhook_id: String,
+        /// The address that receives it. Required without a webhook id.
+        pub url: String,
+        /// The version of the resource.
+        pub resource_version: String,
+    }
 }
 
 /// The signature of an event, and the event that it belongs to.
@@ -264,4 +249,14 @@ pub enum VerificationStatus {
     /// A value that this crate does not know.
     #[serde(other)]
     Unknown,
+}
+
+impl<const N: usize> IntoField<Vec<EventType>> for [&str; N] {
+    fn into_field(self) -> Vec<EventType> {
+        let named = |name: &str| EventType {
+            name: name.to_string(),
+            ..Default::default()
+        };
+        self.map(named).into()
+    }
 }

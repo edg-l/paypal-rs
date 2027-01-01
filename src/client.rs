@@ -1,14 +1,17 @@
 //! The paypal api wrapper client, which holds the http request client.
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use reqwest::header::{self, HeaderMap};
+use reqwest::{
+    header::{self, HeaderMap, HeaderValue},
+    Method, StatusCode,
+};
 use serde::{de::DeserializeOwned, Deserialize};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
 use crate::{
-    endpoint::Endpoint,
+    endpoint::{Endpoint, PagedEndpoint},
     errors::{PaypalError, ResponseError},
     HeaderParams, LIVE_ENDPOINT, SANDBOX_ENDPOINT,
 };
@@ -35,6 +38,12 @@ pub struct AccessToken {
 /// The time before its expiry at which a token is replaced, to not have it expire during a request.
 const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 
+/// The time before a request is repeated for the first time. It doubles each time after that.
+const FIRST_WAIT: Duration = Duration::from_millis(500);
+
+/// The longest time that PayPal can ask to wait. The error is returned if it asks for more.
+const LONGEST_WAIT: Duration = Duration::from_secs(30);
+
 /// An access token and the moment from which it is no longer used.
 #[derive(Debug)]
 struct CachedToken {
@@ -53,6 +62,10 @@ pub struct Client {
     pub http: reqwest::Client,
     /// Whether you are or not in a sandbox enviroment.
     pub env: PaypalEnv,
+    /// How often to repeat a request after a network or server error. The default is 2.
+    ///
+    /// Applies only to requests that are safe to repeat: those that read, and those with a `request_id`.
+    pub max_retries: u32,
     client_id: String,
     secret: Secret<String>,
     token: Arc<Mutex<Option<CachedToken>>>,
@@ -113,6 +126,7 @@ impl Client {
         Client {
             http: reqwest::Client::new(),
             env,
+            max_retries: 2,
             client_id,
             secret: Secret(secret),
             token: Arc::default(),
@@ -145,10 +159,6 @@ impl Client {
             headers.append("PayPal-Partner-Attribution-Id", partner_attribution_id.parse()?);
         }
 
-        if let Some(request_id) = header_params.request_id {
-            headers.append("PayPal-Request-Id", request_id.parse()?);
-        }
-
         headers.append("Prefer", "return=representation".parse()?);
 
         let content_type = header_params.content_type.as_deref().unwrap_or("application/json");
@@ -168,17 +178,15 @@ impl Client {
             return Ok(cached.token.0.clone());
         }
 
-        let res = self
+        let request = self
             .http
             .post(self.env.make_url("/v1/oauth2/token"))
             .basic_auth(&self.client_id, Some(&self.secret.0))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .header(header::ACCEPT, "application/json")
-            .body("grant_type=client_credentials")
-            .send()
-            .await?;
+            .body("grant_type=client_credentials");
 
-        let token: AccessToken = decode(res).await?;
+        let token: AccessToken = self.send(request, true).await?;
         *cached = Some(CachedToken {
             token: Secret(token.clone()),
             renew_at: Instant::now() + Duration::from_secs(token.expires_in).saturating_sub(EXPIRY_MARGIN),
@@ -203,14 +211,87 @@ impl Client {
             }
         }
 
-        let mut request = self.http.request(endpoint.method(), url);
+        let method = endpoint.method();
+        let mut repeatable = method == Method::GET;
+        let mut request = self.http.request(method, url);
         request = self.setup_headers(request, headers).await?;
+
+        if let Some(key) = endpoint.idempotency_key() {
+            request = request.header("PayPal-Request-Id", HeaderValue::from_str(key)?);
+            repeatable = true;
+        }
 
         if let Some(body) = endpoint.body() {
             request = request.json(&body);
         }
 
-        decode(request.send().await?).await
+        self.send(request, repeatable).await
+    }
+
+    /// Sends the request, and repeats it after a network or server error if that is safe.
+    async fn send<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        repeatable: bool,
+    ) -> Result<T, ResponseError> {
+        let mut retries = if repeatable { self.max_retries } else { 0 };
+        let mut wait = FIRST_WAIT;
+        loop {
+            let Some(attempt) = request.try_clone().filter(|_| retries > 0) else {
+                return decode(request.send().await?).await;
+            };
+            match attempt.send().await {
+                Ok(res) if res.status() == StatusCode::TOO_MANY_REQUESTS || res.status().is_server_error() => {
+                    let asked = res.headers().get(header::RETRY_AFTER);
+                    let asked = asked.and_then(|value| value.to_str().ok()?.parse().ok());
+                    let asked = asked.map_or(wait, Duration::from_secs);
+                    if asked > LONGEST_WAIT {
+                        return decode(res).await;
+                    }
+                    wait = wait.max(asked);
+                }
+                Ok(res) => match decode(res).await {
+                    // The connection broke while the body was on its way.
+                    Err(ResponseError::HttpError(_)) => {}
+                    result => return result,
+                },
+                Err(error) if error.is_builder() => return Err(error.into()),
+                Err(_) => {}
+            }
+            tokio::time::sleep(wait).await;
+            wait *= 2;
+            retries -= 1;
+        }
+    }
+
+    /// Executes the given endpoint for every page, and returns the items of all.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn example(client: paypal_rs::Client) -> Result<(), paypal_rs::ResponseError> {
+    /// use paypal_rs::subscriptions::*;
+    ///
+    /// let plans = client.fetch_all(&ListPlans::new()).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn fetch_all<E>(&self, endpoint: &E) -> Result<Vec<E::Item>, ResponseError>
+    where
+        E: PagedEndpoint,
+    {
+        let mut endpoint = endpoint.clone();
+        let mut all = Vec::new();
+        for page in 1.. {
+            endpoint.select_page(page);
+            let (items, total_pages) = E::into_items(self.execute(&endpoint).await?);
+            let was_last = items.is_empty() || total_pages.is_some_and(|total| i64::from(page) >= total);
+            all.extend(items);
+            if was_last {
+                break;
+            }
+        }
+        Ok(all)
     }
 
     /// Executes the given endpoint with the default headers.

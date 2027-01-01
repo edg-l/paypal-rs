@@ -2,16 +2,15 @@
 //!
 //! Reference: <https://developer.paypal.com/docs/api/catalog-products/v1/>
 
-use crate::{
-    data::{common::*, products::*},
-    endpoint::endpoint,
-};
+use crate::data::{common::*, products::*};
+use crate::endpoint::{endpoint, paged};
 
 endpoint! {
     /// Creates a product.
     POST "/v1/catalogs/products" => Product,
     CreateProduct {
         body payload: ProductPayload,
+        idempotent request_id,
     }
 }
 
@@ -19,9 +18,11 @@ endpoint! {
     /// Lists products. The items lack some fields of a product.
     GET "/v1/catalogs/products" => ProductList,
     ListProducts {
-        query query: PageQuery,
+        default_query query: PageQuery,
     }
 }
+
+paged!(ListProducts, Product, products);
 
 endpoint! {
     /// Shows details for a product, by ID.

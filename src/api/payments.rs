@@ -2,7 +2,8 @@
 //!
 //! Reference: <https://developer.paypal.com/docs/api/payments/v2/>
 
-use crate::{data::payment::*, endpoint::endpoint};
+use crate::data::payment::*;
+use crate::endpoint::endpoint;
 
 endpoint! {
     /// Shows details for an authorized payment, by ID.
@@ -13,13 +14,12 @@ endpoint! {
 }
 
 endpoint! {
-    /// Captures an authorized payment, by ID.
-    ///
-    /// Set [HeaderParams::request_id](crate::HeaderParams::request_id) to be able to retry it without capturing it twice.
+    /// Captures an authorized payment, by ID. Captures the full amount unless the payload says otherwise.
     POST "/v2/payments/authorizations/{}/capture" => Capture,
     CaptureAuthorizedPayment {
         path authorization_id: "The ID of the authorized payment.",
-        body payload: CapturePayload,
+        default_body payload: CapturePayload,
+        idempotent request_id,
     }
 }
 
@@ -30,7 +30,8 @@ endpoint! {
     POST "/v2/payments/authorizations/{}/reauthorize" => Authorization,
     ReauthorizePayment {
         path authorization_id: "The ID of the authorized payment.",
-        body payload: ReauthorizePayload,
+        default_body payload: ReauthorizePayload,
+        idempotent request_id,
     }
 }
 
@@ -41,6 +42,7 @@ endpoint! {
     POST "/v2/payments/authorizations/{}/void" => Option<Authorization>,
     VoidAuthorizedPayment {
         path authorization_id: "The ID of the authorized payment.",
+        idempotent request_id,
     }
 }
 
@@ -53,13 +55,12 @@ endpoint! {
 }
 
 endpoint! {
-    /// Refunds a captured payment, by ID.
-    ///
-    /// Set [HeaderParams::request_id](crate::HeaderParams::request_id) to be able to retry it without refunding it twice.
+    /// Refunds a captured payment, by ID. Refunds the full amount unless the payload says otherwise.
     POST "/v2/payments/captures/{}/refund" => Refund,
     RefundCapturedPayment {
         path capture_id: "The ID of the captured payment.",
-        body payload: RefundPayload,
+        default_body payload: RefundPayload,
+        idempotent request_id,
     }
 }
 

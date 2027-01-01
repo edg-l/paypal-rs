@@ -52,6 +52,6 @@ async fn rejected_login_is_an_api_error() {
 
     let result = create_client(&mock_server.uri()).get_access_token().await;
     assert!(
-        matches!(result, Err(paypal_rs::errors::ResponseError::ApiError(e)) if e.error.as_deref() == Some("invalid_client"))
+        matches!(result, Err(paypal_rs::ResponseError::ApiError(e)) if e.error.as_deref() == Some("invalid_client"))
     );
 }

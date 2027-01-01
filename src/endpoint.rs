@@ -27,11 +27,32 @@ pub trait Endpoint {
     fn body(&self) -> Option<Self::Body> {
         None
     }
+
+    /// The id by which PayPal recognizes a repeated request, to not perform it twice.
+    ///
+    /// The client repeats a failed request that has one. Return one only if the documentation of the endpoint lists the
+    /// `PayPal-Request-Id` header, because PayPal ignores it elsewhere.
+    fn idempotency_key(&self) -> Option<&str> {
+        None
+    }
+}
+
+/// An endpoint that returns a list in pages. [Client::fetch_all](crate::Client::fetch_all) collects them.
+pub trait PagedEndpoint: Endpoint + Clone {
+    /// The items of the list.
+    type Item;
+
+    /// Selects a page, starting at 1, and asks for the number of pages.
+    fn select_page(&mut self, page: u32);
+
+    /// Returns the items of a page, and the number of pages if the response has it.
+    fn into_items(response: Self::Response) -> (Vec<Self::Item>, Option<i64>);
 }
 
 /// Defines a type and its [Endpoint] implementation from the method, the path and the response.
 ///
-/// Each `{}` of the path takes one of the `path` fields, in order.
+/// Each `{}` of the path takes one of the `path` fields, in order. A `default_query` or `default_body` is not part of
+/// `new`, and has a method to set it instead. `idempotent` is for endpoints that support the `PayPal-Request-Id` header.
 macro_rules! endpoint {
     (
         $(#[$doc:meta])*
@@ -39,7 +60,10 @@ macro_rules! endpoint {
         $name:ident {
             $(path $id:ident: $id_doc:literal,)*
             $(query $query:ident: $query_ty:ty,)?
+            $(default_query $d_query:ident: $d_query_ty:ty,)?
             $(body $body:ident: $body_ty:ty,)?
+            $(default_body $d_body:ident: $d_body_ty:ty,)?
+            $(idempotent $request_id:ident,)?
         }
     ) => {
         $(#[$doc])*
@@ -48,26 +72,60 @@ macro_rules! endpoint {
             $(#[doc = $id_doc] pub $id: String,)*
             $(/// The query.
             pub $query: $query_ty,)?
-            $(/// The payload.
+            $(/// The query.
+            pub $d_query: $d_query_ty,)?
+            $(/// What to send.
             pub $body: $body_ty,)?
+            $(/// What to send.
+            pub $d_body: $d_body_ty,)?
+            $(/// The id by which PayPal recognizes a repeated request.
+            pub $request_id: Option<String>,)?
         }
 
         impl $name {
             /// New constructor.
             #[allow(clippy::new_without_default)]
-            pub fn new($($id: impl ToString,)* $($query: $query_ty,)? $($body: $body_ty,)?) -> Self {
+            pub fn new(
+                $($id: impl ToString,)*
+                $($query: impl $crate::payload::IntoField<$query_ty>,)?
+                $($body: impl $crate::payload::IntoField<$body_ty>,)?
+            ) -> Self {
                 Self {
                     $($id: $id.to_string(),)*
-                    $($query,)?
-                    $($body,)?
+                    $($query: $query.into_field(),)?
+                    $($d_query: Default::default(),)?
+                    $($body: $body.into_field(),)?
+                    $($d_body: Default::default(),)?
+                    $($request_id: None,)?
                 }
             }
+
+            $(/// Sets the query.
+            pub fn $d_query(mut self, $d_query: $d_query_ty) -> Self {
+                self.$d_query = $d_query;
+                self
+            })?
+
+            $(/// Sets what to send.
+            pub fn $d_body(mut self, $d_body: impl $crate::payload::IntoField<$d_body_ty>) -> Self {
+                self.$d_body = $d_body.into_field();
+                self
+            })?
+
+            $(/// Makes it safe to repeat this request, with an id of your choice such as your order number and the action.
+            ///
+            /// PayPal performs requests with the same id only once. The client repeats the request by itself after
+            /// a network or server error, and you can do so later with the same id.
+            pub fn $request_id(mut self, $request_id: impl ToString) -> Self {
+                self.$request_id = Some($request_id.to_string());
+                self
+            })?
         }
 
         impl $crate::endpoint::Endpoint for $name {
-            type Query = $crate::endpoint::endpoint!(@type $($query_ty)?);
+            type Query = $crate::endpoint::endpoint!(@type $($query_ty)? $($d_query_ty)?);
 
-            type Body = $crate::endpoint::endpoint!(@type $($body_ty)?);
+            type Body = $crate::endpoint::endpoint!(@type $($body_ty)? $($d_body_ty)?);
 
             type Response = $response;
 
@@ -83,8 +141,20 @@ macro_rules! endpoint {
                 Some(self.$query.clone())
             })?
 
+            $(fn query(&self) -> Option<Self::Query> {
+                Some(self.$d_query.clone())
+            })?
+
             $(fn body(&self) -> Option<Self::Body> {
                 Some(self.$body.clone())
+            })?
+
+            $(fn body(&self) -> Option<Self::Body> {
+                Some(self.$d_body.clone())
+            })?
+
+            $(fn idempotency_key(&self) -> Option<&str> {
+                self.$request_id.as_deref()
             })?
         }
     };
@@ -92,4 +162,22 @@ macro_rules! endpoint {
     (@type $ty:ty) => { $ty };
 }
 
-pub(crate) use endpoint;
+/// Implements [PagedEndpoint] for an endpoint whose query has the fields of a [PageQuery](crate::common::PageQuery).
+macro_rules! paged {
+    ($name:ident, $item:ty, $items:ident) => {
+        impl $crate::endpoint::PagedEndpoint for $name {
+            type Item = $item;
+
+            fn select_page(&mut self, page: u32) {
+                self.query.page = Some(page);
+                self.query.total_required = Some(true);
+            }
+
+            fn into_items(response: Self::Response) -> (Vec<Self::Item>, Option<i64>) {
+                (response.$items, response.total_pages)
+            }
+        }
+    };
+}
+
+pub(crate) use {endpoint, paged};

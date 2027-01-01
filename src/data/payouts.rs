@@ -1,83 +1,71 @@
 //! Paypal object definitions used by the payouts api.
 
-use derive_builder::Builder;
+use crate::payload::{payload, IntoField};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
-use super::common::{Currency, LinkDescription};
+use super::common::{Currency, LinkDescription, Money};
 use crate::errors::PaypalError;
 
-/// Payments to send to up to 15,000 recipients.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PayoutPayload {
-    /// What the payments have in common.
-    pub sender_batch_header: SenderBatchHeader,
-    /// The payments.
-    pub items: Vec<PayoutItemPayload>,
+payload! {
+    /// Payments to send to up to 15,000 recipients.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PayoutPayload {
+        /// What the payments have in common.
+        pub sender_batch_header: SenderBatchHeader,
+        /// The payments.
+        pub items: Vec<PayoutItemPayload>,
+    }
 }
 
-/// What the payments of a payout have in common.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct SenderBatchHeader {
-    /// Your own id of the payout. PayPal refuses an id that was used in the last 30 days, which prevents paying twice.
-    pub sender_batch_id: Option<String>,
-    /// How the receivers are identified.
-    pub recipient_type: Option<RecipientType>,
-    /// The subject of the email to the receivers.
-    pub email_subject: Option<String>,
-    /// The text of the email to the receivers.
-    pub email_message: Option<String>,
+payload! {
+    /// What the payments of a payout have in common.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct SenderBatchHeader {
+        optional:
+        /// Your own id of the payout. PayPal refuses an id that was used in the last 30 days, which prevents paying twice.
+        pub sender_batch_id: String,
+        /// How the receivers are identified.
+        pub recipient_type: RecipientType,
+        /// The subject of the email to the receivers.
+        pub email_subject: String,
+        /// The text of the email to the receivers.
+        pub email_message: String,
+    }
 }
 
-/// A payment to one receiver.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PayoutItemPayload {
-    /// The receiver, identified as the recipient type says.
-    pub receiver: String,
-    /// The amount.
-    pub amount: PayoutAmount,
-    /// How the receiver is identified.
-    #[builder(default)]
-    pub recipient_type: Option<RecipientType>,
-    /// Your own id of the payment.
-    #[builder(default)]
-    pub sender_item_id: Option<String>,
-    /// A note to the receiver.
-    #[builder(default)]
-    pub note: Option<String>,
-    /// The wallet that receives the payment. The default is PayPal.
-    #[builder(default)]
-    pub recipient_wallet: Option<RecipientWallet>,
-    /// The language of the email, such as `es-ES`.
-    #[builder(default)]
-    pub notification_language: Option<String>,
-    /// The purpose of the payment.
-    #[builder(default)]
-    pub purpose: Option<PayoutPurpose>,
+payload! {
+    /// A payment to one receiver.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PayoutItemPayload {
+        /// The receiver, identified as the recipient type says.
+        pub receiver: String,
+        /// The amount.
+        pub amount: PayoutAmount,
+        optional:
+        /// How the receiver is identified.
+        pub recipient_type: RecipientType,
+        /// Your own id of the payment.
+        pub sender_item_id: String,
+        /// A note to the receiver.
+        pub note: String,
+        /// The wallet that receives the payment. The default is PayPal.
+        pub recipient_wallet: RecipientWallet,
+        /// The language of the email, such as `es-ES`.
+        pub notification_language: String,
+        /// The purpose of the payment.
+        pub purpose: PayoutPurpose,
+    }
 }
 
-/// An amount of money, as the payouts api writes it.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PayoutAmount {
-    /// The currency.
-    pub currency: Currency,
-    /// The value.
-    pub value: String,
-}
-
-impl PayoutAmount {
-    /// Creates an amount in the given currency.
-    pub fn new(currency: Currency, value: impl ToString) -> Self {
-        Self {
-            currency,
-            value: value.to_string(),
-        }
+payload! {
+    /// An amount of money, as the payouts api writes it.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PayoutAmount {
+        /// The currency.
+        pub currency: Currency,
+        /// The value.
+        pub value: String,
     }
 }
 
@@ -298,4 +286,17 @@ pub struct PayoutConversion {
     pub to_amount: Option<PayoutAmount>,
     /// The exchange rate.
     pub exchange_rate: Option<String>,
+}
+
+impl IntoField<PayoutAmount> for Money {
+    fn into_field(self) -> PayoutAmount {
+        PayoutAmount::new(self.currency_code, self.value)
+    }
+}
+
+impl PayoutItemPayload {
+    /// Pays the PayPal account of an email address.
+    pub fn to_email(email_address: impl IntoField<String>, amount: impl IntoField<PayoutAmount>) -> Self {
+        Self::new(email_address, amount).recipient_type(RecipientType::Email)
+    }
 }

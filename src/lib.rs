@@ -2,64 +2,130 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
-pub mod api;
+mod api;
 pub mod client;
 pub mod countries;
-pub mod data;
+mod data;
 pub mod endpoint;
 pub mod errors;
+mod payload;
 pub use client::*;
+pub use endpoint::Endpoint;
+pub use errors::{PaypalError, ResponseError, WebhookError};
+pub use payload::IntoField;
 
-use derive_builder::Builder;
-use serde::Serialize;
-use serde_with::skip_serializing_none;
+pub mod common {
+    //! The types that several apis share. The module of each api has them too.
+
+    pub use crate::data::common::*;
+}
+
+pub mod orders {
+    //! Take payments.
+    //!
+    //! Create an order, send the buyer to its approval page, and capture it when they return.
+
+    pub use crate::api::orders::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::orders::*;
+    #[doc(no_inline)]
+    pub use crate::payments::{Authorization, AuthorizationStatus, Capture, CaptureStatus, Refund, RefundStatus};
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+}
+
+pub mod payments {
+    //! Capture and void authorized payments, and refund captured ones.
+
+    pub use crate::api::payments::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::payment::*;
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+}
+
+pub mod subscriptions {
+    //! Take regular payments.
+    //!
+    //! Create a product and a plan once. Then create a subscription for each buyer, and send them to its approval page.
+
+    pub use crate::api::products::*;
+    pub use crate::api::subscriptions::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::products::*;
+    pub use crate::data::subscriptions::*;
+    #[doc(no_inline)]
+    pub use crate::orders::{PayerName, PaymentMethod, Phone, ShippingDetail, ShippingPreference};
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+}
+
+pub mod vault {
+    //! Save payment methods for later payments.
+    //!
+    //! To save one without a payment, create a setup token, have the buyer approve it, and create a payment token from it.
+    //! To save one during a payment, set the `attributes` of the payment source of an order.
+
+    pub use crate::api::vault::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::vault::*;
+    #[doc(no_inline)]
+    pub use crate::orders::{CustomerType, PaymentCard, UsagePattern, UsageType, VaultCustomer, VerificationMethod};
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+}
+
+pub mod payouts {
+    //! Send money to many receivers at once.
+
+    pub use crate::api::payouts::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::payouts::*;
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+}
+
+pub mod webhooks {
+    //! Receive events from PayPal, such as a completed payment.
+    //!
+    //! Create a webhook once, and check every request to its address with [Client::verify_webhook](crate::Client::verify_webhook).
+
+    pub use crate::api::webhooks::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::webhooks::*;
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+    #[doc(no_inline)]
+    pub use crate::WebhookError;
+}
+
+pub mod invoices {
+    //! Create, send and manage invoices.
+
+    pub use crate::api::invoice::*;
+    #[doc(no_inline)]
+    pub use crate::common::*;
+    pub use crate::data::invoice::*;
+    #[doc(no_inline)]
+    pub use crate::orders::InvoiceNumber;
+    #[doc(no_inline)]
+    pub use crate::Endpoint;
+}
 
 /// The paypal api endpoint used on a live application.
 pub const LIVE_ENDPOINT: &str = "https://api-m.paypal.com";
 /// The paypal api endpoint used on when testing.
 pub const SANDBOX_ENDPOINT: &str = "https://api-m.sandbox.paypal.com";
-/// Represents the query used in most GET api requests.
-///
-/// Reference: <https://developer.paypal.com/docs/api/reference/api-requests/#query-parameters>
-///
-/// Note: You can avoid most fields by the Default impl like so:
-/// ```
-/// use paypal_rs::Query;
-/// let query = Query { count: Some(40), ..Default::default() };
-/// ```
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Builder, Clone)]
-pub struct Query {
-    /// The number of items to list in the response.
-    pub count: Option<i32>,
-    /// The end date and time for the range to show in the response.
-    pub end_time: Option<chrono::DateTime<chrono::Utc>>,
-    /// The page number indicating which set of items will be returned in the response.
-    /// So, the combination of page=1 and page_size=20 returns the first 20 items.
-    /// The combination of page=2 and page_size=20 returns items 21 through 40.
-    pub page: Option<i32>,
-    /// The number of items to return in the response.
-    pub page_size: Option<i32>,
-    /// Indicates whether to show the total count in the response.
-    pub total_count_required: Option<bool>,
-    /// Sorts the payments in the response by a specified value, such as the create time or update time.
-    pub sort_by: Option<String>,
-    /// Sorts the items in the response in ascending or descending order.
-    pub sort_order: Option<String>,
-    /// The ID of the starting resource in the response.
-    /// When results are paged, you can use the next_id value as the start_id to continue with the next set of results.
-    pub start_id: Option<String>,
-    /// The start index of the payments to list. Typically, you use the start_index to jump to a specific position in the resource history based on its cart.
-    /// For example, to start at the second item in a list of results, specify start_index=2.
-    pub start_index: Option<i32>,
-    /// The start date and time for the range to show in the response.
-    pub start_time: Option<chrono::DateTime<chrono::Utc>>,
-}
-
 /// Represents the optional header values used on paypal requests.
 ///
 /// <https://developer.paypal.com/docs/api/reference/api-requests/#paypal-auth-assertion>
-#[derive(Debug, Default, Builder, Clone)]
+#[derive(Debug, Default, Clone)]
 pub struct HeaderParams {
     /// The merchant payer id used on PayPal-Auth-Assertion
     pub merchant_payer_id: Option<String>,
@@ -69,18 +135,14 @@ pub struct HeaderParams {
     /// Identifies the caller as a PayPal partner. To receive revenue attribution, specify a unique build notation (BN) code.
     /// BN codes provide tracking on all transactions that originate or are associated with a particular partner.
     pub partner_attribution_id: Option<String>,
-    /// Contains a unique user-generated ID that the server stores for a period of time. Use this header to enforce idempotency on REST API POST calls.
-    /// You can make these calls any number of times without concern that the server creates or completes an action on a resource more than once.
-    /// You can retry calls that fail with network timeouts or the HTTP 500 status code. You can retry calls for as long as the server stores the ID.
-    pub request_id: Option<String>,
     /// The media type. Defaults to `application/json`.
     pub content_type: Option<String>,
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::common::Currency;
     use crate::countries::Country;
-    use crate::data::common::Currency;
     use crate::{Client, PaypalEnv};
     use std::str::FromStr;
 

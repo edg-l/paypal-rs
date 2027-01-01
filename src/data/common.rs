@@ -1,7 +1,7 @@
 //! Common paypal object definitions used by 2 or more APIs
 
 use crate::errors::InvalidCurrencyError;
-use derive_builder::Builder;
+use crate::payload::payload;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use std::str::FromStr;
@@ -20,60 +20,65 @@ pub enum PhoneType {
     Pager,
 }
 
-/// The non-portable additional address details
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone)]
-pub struct AddressDetails {
-    /// The street number.
-    pub street_number: Option<String>,
-    /// The street name. Just Drury in Drury Lane.
-    pub street_name: Option<String>,
-    /// The street type. For example, avenue, boulevard, road, or expressway.
-    pub street_type: Option<String>,
-    /// The delivery service. Post office box, bag number, or post office name.
-    pub delivery_service: Option<String>,
-    /// A named locations that represents the premise. Usually a building name or number or collection of buildings with a common name or number. For example, Craven House.
-    pub building_name: Option<String>,
-    /// The first-order entity below a named building or location that represents the sub-premise.
-    /// Usually a single building within a collection of buildings with a common name. Can be a flat, story, floor, room, or apartment.
-    pub sub_building: Option<String>,
+payload! {
+    /// The non-portable additional address details
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct AddressDetails {
+        optional:
+        /// The street number.
+        pub street_number: String,
+        /// The street name. Just Drury in Drury Lane.
+        pub street_name: String,
+        /// The street type. For example, avenue, boulevard, road, or expressway.
+        pub street_type: String,
+        /// The delivery service. Post office box, bag number, or post office name.
+        pub delivery_service: String,
+        /// A named locations that represents the premise. Usually a building name or number or collection of buildings with a common name or number. For example, Craven House.
+        pub building_name: String,
+        /// The first-order entity below a named building or location that represents the sub-premise.
+        /// Usually a single building within a collection of buildings with a common name. Can be a flat, story, floor, room, or apartment.
+        pub sub_building: String,
+    }
 }
 
-/// The address of the payer.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct Address {
-    /// The first line of the address. For example, number or street. For example, 173 Drury Lane.
-    /// Required for data entry and compliance and risk checks. Must contain the full address.
-    pub address_line_1: Option<String>,
-    /// The second line of the address. For example, suite or apartment number.
-    pub address_line_2: Option<String>,
-    /// A city, town, or village. Smaller than admin_area_level_1.
-    pub admin_area_2: Option<String>,
-    /// The highest level sub-division in a country, which is usually a province, state, or ISO-3166-2 subdivision.
-    /// Format for postal delivery. For example, CA and not California.
-    pub admin_area_1: Option<String>,
-    /// The postal code, which is the zip code or equivalent. Typically required for countries with a postal code or an equivalent.
-    pub postal_code: Option<String>,
-    /// The two-character [ISO 3166-1](https://developer.paypal.com/docs/api/reference/country-codes/) code that identifies the country or region.
-    pub country_code: Option<String>,
-    /// The non-portable additional address details that are sometimes needed for compliance, risk, or other scenarios where fine-grain address information might be needed.
-    pub address_details: Option<AddressDetails>,
+payload! {
+    /// The address of the payer.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct Address {
+        optional:
+        /// The first line of the address. For example, number or street. For example, 173 Drury Lane.
+        /// Required for data entry and compliance and risk checks. Must contain the full address.
+        pub address_line_1: String,
+        /// The second line of the address. For example, suite or apartment number.
+        pub address_line_2: String,
+        /// A city, town, or village. Smaller than admin_area_level_1.
+        pub admin_area_2: String,
+        /// The highest level sub-division in a country, which is usually a province, state, or ISO-3166-2 subdivision.
+        /// Format for postal delivery. For example, CA and not California.
+        pub admin_area_1: String,
+        /// The postal code, which is the zip code or equivalent. Typically required for countries with a postal code or an equivalent.
+        pub postal_code: String,
+        /// The two-character [ISO 3166-1](https://developer.paypal.com/docs/api/reference/country-codes/) code that identifies the country or region.
+        pub country_code: String,
+        /// The non-portable additional address details that are sometimes needed for compliance, risk, or other scenarios where fine-grain address information might be needed.
+        pub address_details: AddressDetails,
+    }
 }
 
-/// Represents money
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct Money {
-    /// The [three-character ISO-4217 currency code](https://developer.paypal.com/docs/integration/direct/rest/currency-codes/) that identifies the currency.
-    pub currency_code: Currency,
-    /// The value, which might be:
-    /// - An integer for currencies like JPY that are not typically fractional.
-    /// - A decimal fraction for currencies like TND that are subdivided into thousandths.
-    ///
-    /// For the required number of decimal places for a currency code, see [Currency Codes](https://developer.paypal.com/docs/api/reference/currency-codes/).
-    pub value: String,
+payload! {
+    without_new
+    /// Represents money
+    #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
+    pub struct Money {
+        /// The [three-character ISO-4217 currency code](https://developer.paypal.com/docs/integration/direct/rest/currency-codes/) that identifies the currency.
+        pub currency_code: Currency,
+        /// The value, which might be:
+        /// - An integer for currencies like JPY that are not typically fractional.
+        /// - A decimal fraction for currencies like TND that are subdivided into thousandths.
+        ///
+        /// For the required number of decimal places for a currency code, see [Currency Codes](https://developer.paypal.com/docs/api/reference/currency-codes/).
+        pub value: String,
+    }
 }
 
 macro_rules! impl_money {
@@ -325,29 +330,30 @@ impl PatchOperation {
     }
 }
 
-/// Selects a page of a list.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PageQuery {
-    /// The number of items on a page.
-    pub page_size: Option<u32>,
-    /// The number of the page, starting at 1.
-    pub page: Option<u32>,
-    /// Whether to return the total number of items and pages.
-    pub total_required: Option<bool>,
+payload! {
+    /// Selects a page of a list.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PageQuery {
+        optional:
+        /// The number of items on a page.
+        pub page_size: u32,
+        /// The number of the page, starting at 1.
+        pub page: u32,
+        /// Whether to return the total number of items and pages.
+        pub total_required: bool,
+    }
 }
 
-/// A phone number with its country.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct InternationalPhone {
-    /// The country calling code, without a plus sign.
-    #[builder(default)]
-    pub country_code: Option<String>,
-    /// The national number.
-    pub national_number: String,
+payload! {
+    /// A phone number with its country.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct InternationalPhone {
+        /// The national number.
+        pub national_number: String,
+        optional:
+        /// The country calling code, without a plus sign.
+        pub country_code: String,
+    }
 }
 
 /// Returns the link where the buyer gives their approval.

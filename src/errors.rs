@@ -2,7 +2,6 @@
 use crate::data::common::LinkDescription;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
-use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 
@@ -18,7 +17,7 @@ pub struct PaypalError {
     /// Paypal debug id
     pub debug_id: Option<String>,
     /// Error details
-    pub details: Vec<HashMap<String, String>>,
+    pub details: Vec<ErrorDetail>,
     /// Only available on Identity errors
     pub error: Option<String>,
     /// Only available on Identity errors
@@ -27,9 +26,59 @@ pub struct PaypalError {
     pub links: Vec<LinkDescription>,
 }
 
+impl PaypalError {
+    /// Returns PayPal's code for what went wrong, such as `INSTRUMENT_DECLINED` or `ORDER_ALREADY_CAPTURED`.
+    ///
+    /// <https://developer.paypal.com/api/rest/reference/orders/v2/errors/>
+    pub fn issue(&self) -> Option<&str> {
+        self.details.iter().find_map(|detail| detail.issue.as_deref())
+    }
+}
+
 impl fmt::Display for PaypalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:#?}", self)
+        let name = self.error.as_deref().unwrap_or(&self.name);
+        write!(f, "{}", name)?;
+        if let Some(message) = self.error_description.as_ref().or(self.message.as_ref()) {
+            write!(f, ": {}", message)?;
+        }
+        for detail in &self.details {
+            write!(f, "; {}", detail)?;
+        }
+        if let Some(debug_id) = &self.debug_id {
+            write!(f, " (debug id {})", debug_id)?;
+        }
+        Ok(())
+    }
+}
+
+/// One of the things that are wrong with a request.
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(default)]
+pub struct ErrorDetail {
+    /// PayPal's code for what went wrong, such as `INSTRUMENT_DECLINED`.
+    pub issue: Option<String>,
+    /// The description, which PayPal may change at any time.
+    pub description: Option<String>,
+    /// The field that is wrong, as a JSON pointer such as `/purchase_units/0/amount`.
+    pub field: Option<String>,
+    /// The value of the field.
+    pub value: Option<serde_json::Value>,
+    /// Where the field is, such as `body`.
+    pub location: Option<String>,
+}
+
+impl fmt::Display for ErrorDetail {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.issue.as_deref().unwrap_or("unknown issue"))?;
+        if let Some(field) = &self.field {
+            write!(f, " at {}", field)?;
+        }
+        if let Some(description) = &self.description {
+            write!(f, ": {}", description)?;
+        }
+        Ok(())
     }
 }
 
@@ -54,6 +103,18 @@ pub enum ResponseError {
     },
     /// A value of [HeaderParams](crate::HeaderParams) has a character that a header cannot contain, such as a line break.
     InvalidHeader(reqwest::header::InvalidHeaderValue),
+}
+
+impl ResponseError {
+    /// Returns PayPal's code for what went wrong, such as `INSTRUMENT_DECLINED` or `ORDER_ALREADY_CAPTURED`.
+    ///
+    /// Is `None` for an error that did not come from PayPal, and for one without details.
+    pub fn issue(&self) -> Option<&str> {
+        match self {
+            ResponseError::ApiError(error) => error.issue(),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for ResponseError {

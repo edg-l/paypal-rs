@@ -2,18 +2,15 @@
 //!
 //! Reference: <https://developer.paypal.com/docs/api/payments.payouts-batch/v1/>
 
-use crate::{
-    data::{common::PageQuery, payouts::*},
-    endpoint::endpoint,
-};
+use crate::data::{common::PageQuery, payouts::*};
+use crate::endpoint::{endpoint, paged};
 
 endpoint! {
     /// Sends a payout. PayPal processes it in the background.
-    ///
-    /// Set [SenderBatchHeader::sender_batch_id] to be able to retry it without paying twice.
     POST "/v1/payments/payouts" => Payout,
     CreatePayout {
         body payload: PayoutPayload,
+        idempotent request_id,
     }
 }
 
@@ -22,9 +19,11 @@ endpoint! {
     GET "/v1/payments/payouts/{}" => PayoutBatch,
     GetPayout {
         path payout_batch_id: "The id of the payout.",
-        query query: PageQuery,
+        default_query query: PageQuery,
     }
 }
+
+paged!(GetPayout, PayoutItem, items);
 
 endpoint! {
     /// Shows details for a payment of a payout, by ID.

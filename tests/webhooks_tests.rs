@@ -1,9 +1,6 @@
 mod common;
 
-use paypal_rs::api::webhooks::*;
-use paypal_rs::data::webhooks::*;
-use paypal_rs::errors::{ResponseError, WebhookError};
-use paypal_rs::HeaderParams;
+use paypal_rs::{webhooks::*, HeaderParams, ResponseError};
 use reqwest::header::HeaderMap;
 use serde_json::json;
 use wiremock::matchers::{body_json, method, path};
@@ -130,7 +127,7 @@ async fn create_webhook() {
 async fn invalid_header_is_an_error() {
     let (_server, client) = common::start().await;
     let headers = HeaderParams {
-        request_id: Some("line\nbreak".to_string()),
+        client_metadata_id: Some("line\nbreak".to_string()),
         ..Default::default()
     };
     let result = client.execute_ext(&ListWebhooks::new(), headers).await;

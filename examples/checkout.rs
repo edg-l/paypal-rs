@@ -1,38 +1,39 @@
 //! Creates an order in the sandbox, waits until the buyer approved it, and captures the payment.
 
 use color_eyre::Result;
-use paypal_rs::{api::orders::*, data::orders::*, Client, PaypalEnv};
+use paypal_rs::{orders::*, Client, PaypalEnv};
 
 #[tokio::main]
 async fn main() -> Result<()> {
     color_eyre::install()?;
     dotenvy::dotenv().ok();
 
-    let clientid = std::env::var("PAYPAL_CLIENTID")?;
-    let secret = std::env::var("PAYPAL_SECRET")?;
-    let client = Client::new(clientid, secret, PaypalEnv::Sandbox);
+    let client = Client::new(
+        std::env::var("PAYPAL_CLIENTID")?,
+        std::env::var("PAYPAL_SECRET")?,
+        PaypalEnv::Sandbox,
+    );
 
-    let context = PaypalExperienceContextBuilder::default()
-        .brand_name("Mug shop")
-        .return_url("https://example.com/return")
-        .cancel_url("https://example.com/cancel")
-        .user_action(UserAction::PayNow)
-        .build()?;
-    let wallet = PaypalWalletBuilder::default().experience_context(context).build()?;
-    let payload = OrderPayloadBuilder::default()
-        .intent(Intent::Capture)
-        .purchase_units(vec![PurchaseUnit::new(Amount::eur("10.00"))])
-        .payment_source(OrderPaymentSourceBuilder::default().paypal(wallet).build()?)
-        .build()?;
+    let payload =
+        OrderPayload::capture(Money::eur("10.00")).paypal("https://example.com/return", "https://example.com/cancel");
     let order = client.execute(&CreateOrder::new(payload)).await?;
 
     println!("Approve the payment with a sandbox buyer, then press enter:");
     println!("{}", order.approval_url().unwrap_or("no approval needed"));
     std::io::stdin().read_line(&mut String::new())?;
 
-    let order = client.execute(&CaptureOrder::new(&order.id)).await?;
-    for capture in order.captures() {
-        println!("Captured {}: {:?}", capture.id, capture.status);
+    let capture = CaptureOrder::new(&order.id).request_id(format!("capture-{}", order.id));
+    match client.execute(&capture).await {
+        Ok(order) => {
+            for capture in order.captures() {
+                println!("Captured {}: {:?}", capture.id, capture.status);
+            }
+        }
+        Err(error) if error.issue() == Some("ORDER_NOT_APPROVED") => println!("The buyer did not approve the payment."),
+        Err(error) if error.issue() == Some("INSTRUMENT_DECLINED") => {
+            println!("The payment was declined. Send the buyer to the approval page again to pick another card.")
+        }
+        Err(error) => return Err(error.into()),
     }
 
     Ok(())

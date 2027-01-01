@@ -1,7 +1,7 @@
 //! Calls an api that this crate does not cover, by implementing `Endpoint` for it.
 
 use color_eyre::Result;
-use paypal_rs::{endpoint::Endpoint, Client, PaypalEnv, Query};
+use paypal_rs::{common::PageQuery, Client, Endpoint, PaypalEnv};
 use serde::Deserialize;
 use std::borrow::Cow;
 
@@ -9,7 +9,7 @@ use std::borrow::Cow;
 ///
 /// <https://developer.paypal.com/docs/api/customer-disputes/v1/#disputes_list>
 struct ListDisputes {
-    query: Query,
+    query: PageQuery,
 }
 
 #[derive(Debug, Deserialize)]
@@ -25,7 +25,7 @@ struct Dispute {
 }
 
 impl Endpoint for ListDisputes {
-    type Query = Query;
+    type Query = PageQuery;
 
     type Body = ();
 
@@ -49,14 +49,13 @@ async fn main() -> Result<()> {
     color_eyre::install()?;
     dotenvy::dotenv().ok();
 
-    let clientid = std::env::var("PAYPAL_CLIENTID")?;
-    let secret = std::env::var("PAYPAL_SECRET")?;
-    let client = Client::new(clientid, secret, PaypalEnv::Sandbox);
+    let client = Client::new(
+        std::env::var("PAYPAL_CLIENTID")?,
+        std::env::var("PAYPAL_SECRET")?,
+        PaypalEnv::Sandbox,
+    );
 
-    let query = Query {
-        page_size: Some(10),
-        ..Default::default()
-    };
+    let query = PageQuery::new().page_size(10);
     for dispute in client.execute(&ListDisputes { query }).await?.items {
         println!("{}: {}", dispute.dispute_id, dispute.status);
     }

@@ -1,217 +1,76 @@
 //! Use the Invoicing API to create, send, and manage invoices.
-//! You can also use the API or webhooks to track invoice payments. When you send an invoice to a customer,
-//! the invoice moves from draft to payable state. PayPal then emails the customer a link to the invoice on the PayPal website.
-//! Customers with a PayPal account can log in and pay the invoice with PayPal. Alternatively,
-//! customers can pay as a guest with a debit card or credit card. For more information, see the Invoicing Overview and the Invoicing Integration Guide.
 //!
 //! Reference: <https://developer.paypal.com/docs/api/invoicing/v2/>
 
 use std::borrow::Cow;
 
-use derive_builder::Builder;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    data::{
-        common::LinkDescription,
-        invoice::{
-            CancelReason, Invoice, InvoiceList, InvoicePayload, PaymentDetail, PaymentReference, RefundDetail,
-            RefundReference, SendInvoicePayload,
-        },
-        orders::InvoiceNumber,
-    },
-    endpoint::{endpoint, Endpoint},
-    Query,
+    data::{common::*, invoice::*, orders::InvoiceNumber},
+    endpoint::{endpoint, paged, Endpoint},
+    payload::payload,
 };
 
-/// Generates the next invoice number that is available to the merchant.
-///
-/// The next invoice number uses the prefix and suffix from the last invoice number and increments the number by one.
-///
-/// For example, the next invoice number after `INVOICE-1234` is `INVOICE-1235`.
-#[derive(Debug, Default, Clone)]
-pub struct GenerateInvoiceNumber {
-    /// The invoice number. If you omit this value, the default is the auto-incremented number from the last number.
-    pub invoice_number: Option<InvoiceNumber>,
-}
-
-impl GenerateInvoiceNumber {
-    /// New constructor.
-    pub fn new(invoice_number: Option<InvoiceNumber>) -> Self {
-        Self { invoice_number }
+endpoint! {
+    /// Generates the next invoice number that is available to the merchant.
+    ///
+    /// The next invoice number uses the prefix and suffix from the last invoice number and increments the number by one.
+    ///
+    /// For example, the next invoice number after `INVOICE-1234` is `INVOICE-1235`.
+    POST "/v2/invoicing/generate-next-invoice-number" => InvoiceNumber,
+    GenerateInvoiceNumber {
     }
 }
 
-impl Endpoint for GenerateInvoiceNumber {
-    type Query = ();
-
-    type Body = Option<InvoiceNumber>;
-
-    type Response = InvoiceNumber;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Borrowed("/v2/invoicing/generate-next-invoice-number")
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.invoice_number.clone())
+endpoint! {
+    /// Creates a draft invoice. To move the invoice from a draft to payable state, you must send the invoice.
+    POST "/v2/invoicing/invoices" => Invoice,
+    CreateDraftInvoice {
+        body payload: InvoicePayload,
     }
 }
 
-/// Creates a draft invoice. To move the invoice from a draft to payable state, you must send the invoice.
-/// Include invoice details including merchant information. The invoice object must include an items array.
-#[derive(Debug, Clone)]
-pub struct CreateDraftInvoice {
-    /// The invoice details.
-    pub invoice: InvoicePayload,
-}
-
-impl CreateDraftInvoice {
-    /// New constructor.
-    pub fn new(invoice: InvoicePayload) -> Self {
-        Self { invoice }
+endpoint! {
+    /// Shows details for an invoice, by ID.
+    GET "/v2/invoicing/invoices/{}" => Invoice,
+    GetInvoice {
+        path invoice_id: "The invoice id.",
     }
 }
 
-impl Endpoint for CreateDraftInvoice {
-    type Query = ();
-
-    type Body = InvoicePayload;
-
-    type Response = Invoice;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Borrowed("/v2/invoicing/invoices")
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.invoice.clone())
+endpoint! {
+    /// Lists invoices. A page has up to 100 items.
+    GET "/v2/invoicing/invoices" => InvoiceList,
+    ListInvoices {
+        default_query query: PageQuery,
     }
 }
 
-/// Shows details for an invoice, by ID.
-#[derive(Debug, Clone)]
-pub struct GetInvoice {
-    /// The invoice id.
-    pub invoice_id: String,
-}
+paged!(ListInvoices, Invoice, items);
 
-impl GetInvoice {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-        }
+endpoint! {
+    /// Deletes a draft or scheduled invoice, by ID. Cancel an invoice that was already sent instead.
+    ///
+    /// After you delete an invoice, you can no longer use it or show its details. However, you can reuse its invoice number.
+    DELETE "/v2/invoicing/invoices/{}" => (),
+    DeleteInvoice {
+        path invoice_id: "The invoice id.",
     }
 }
 
-impl Endpoint for GetInvoice {
-    type Query = ();
-
-    type Body = ();
-
-    type Response = Invoice;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::GET
+payload! {
+    /// The update invoice query.
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    pub struct UpdateInvoiceQuery {
+        /// Indicates whether to send the invoice update notification to the recipient.
+        pub send_to_recipient: bool,
+        /// Indicates whether to send the invoice update notification to the merchant.
+        pub send_to_invoicer: bool,
     }
 }
 
-/// Lists invoices. To filter the invoices that appear in the response, you can specify one or more optional query parameters.
-/// Page size has the following limits: [1, 100].
-#[derive(Debug, Clone)]
-pub struct ListInvoices {
-    /// The endpoint query.
-    pub query: Query,
-}
-
-impl ListInvoices {
-    /// New constructor.
-    pub fn new(query: Query) -> Self {
-        Self { query }
-    }
-}
-
-impl Endpoint for ListInvoices {
-    type Query = Query;
-
-    type Body = ();
-
-    type Response = InvoiceList;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Borrowed("/v2/invoicing/invoices")
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::GET
-    }
-
-    fn query(&self) -> Option<Self::Query> {
-        Some(self.query.clone())
-    }
-}
-
-/// Deletes a draft or scheduled invoice, by ID. Deletes invoices in the draft or scheduled state only.
-///
-/// For invoices that have already been sent, you can cancel the invoice.
-///
-/// After you delete a draft or scheduled invoice, you can no longer use it or show its details. However, you can reuse its invoice number.
-#[derive(Debug, Clone)]
-pub struct DeleteInvoice {
-    /// The invocie id.
-    pub invoice_id: String,
-}
-
-impl DeleteInvoice {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-        }
-    }
-}
-
-impl Endpoint for DeleteInvoice {
-    type Query = Query;
-
-    type Body = ();
-
-    type Response = ();
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::DELETE
-    }
-}
-
-/// The update invoice query.
-#[derive(Debug, Clone, Serialize, Builder)]
-pub struct UpdateInvoiceQuery {
-    /// Indicates whether to send the invoice update notification to the recipient.
-    pub send_to_recipient: bool,
-    /// Indicates whether to send the invoice update notification to the merchant.
-    pub send_to_invoicer: bool,
-}
-
-/// Update an invoice.
-///
-/// Fully updates an invoice, by ID. In the JSON request body, include a complete invoice object. This call does not support partial updates.
+/// Fully updates an invoice. In the new version, every field that you omit is removed.
 #[derive(Debug, Clone)]
 pub struct UpdateInvoice {
     /// The updated invoice object.
@@ -251,83 +110,23 @@ impl Endpoint for UpdateInvoice {
     }
 }
 
-/// Cancels a sent invoice, by ID, and, optionally, sends a notification about the cancellation to the payer, merchant, and CC: emails.
-#[derive(Debug, Clone)]
-pub struct CancelInvoice {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The reason of the cancelation.
-    pub reason: CancelReason,
-}
-
-impl CancelInvoice {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, reason: CancelReason) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            reason,
-        }
+endpoint! {
+    /// Cancels a sent invoice, by ID, and, optionally, sends a notification about the cancellation to the payer, merchant, and CC: emails.
+    POST "/v2/invoicing/invoices/{}/cancel" => (),
+    CancelInvoice {
+        path invoice_id: "The invoice id.",
+        default_body reason: CancelReason,
     }
 }
 
-impl Endpoint for CancelInvoice {
-    type Query = ();
-
-    type Body = CancelReason;
-
-    type Response = ();
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}/cancel", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.reason.clone())
-    }
-}
-
-/// Sends or schedules an invoice, by ID, to be sent to a customer.
-///
-/// Returns a link to the sent invoice.
-#[derive(Debug, Clone)]
-pub struct SendInvoice {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The payload.
-    pub payload: SendInvoicePayload,
-}
-
-impl SendInvoice {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, payload: SendInvoicePayload) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            payload,
-        }
-    }
-}
-
-impl Endpoint for SendInvoice {
-    type Query = ();
-
-    type Body = SendInvoicePayload;
-
-    type Response = LinkDescription;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}/send", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.payload.clone())
+endpoint! {
+    /// Sends or schedules an invoice, by ID, to be sent to a customer.
+    ///
+    /// Returns a link to the sent invoice.
+    POST "/v2/invoicing/invoices/{}/send" => LinkDescription,
+    SendInvoice {
+        path invoice_id: "The invoice id.",
+        default_body payload: SendInvoicePayload,
     }
 }
 
@@ -336,7 +135,7 @@ endpoint! {
     POST "/v2/invoicing/invoices/{}/remind" => (),
     RemindInvoice {
         path invoice_id: "The invoice id.",
-        body payload: SendInvoicePayload,
+        default_body payload: SendInvoicePayload,
     }
 }
 

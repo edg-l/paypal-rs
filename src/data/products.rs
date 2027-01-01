@@ -1,36 +1,31 @@
 //! Paypal object definitions used by the catalog products api.
 
-use derive_builder::Builder;
+use crate::payload::payload;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
 use super::common::LinkDescription;
 
-/// A product to create.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct ProductPayload {
-    /// The name of the product.
-    pub name: String,
-    /// The kind of product.
-    #[serde(rename = "type")]
-    pub product_type: ProductType,
-    /// The id. PayPal makes one if you omit it.
-    #[builder(default)]
-    pub id: Option<String>,
-    /// The description.
-    #[builder(default)]
-    pub description: Option<String>,
-    /// The [category](https://developer.paypal.com/docs/api/catalog-products/v1/#products_create), such as `SOFTWARE`.
-    #[builder(default)]
-    pub category: Option<String>,
-    /// The page of the product's image.
-    #[builder(default)]
-    pub image_url: Option<String>,
-    /// The home page of the product.
-    #[builder(default)]
-    pub home_url: Option<String>,
+payload! {
+    /// A product to create.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct ProductPayload {
+        /// The name of the product.
+        pub name: String,
+        /// The kind of product.
+        pub product_type: ProductType as "type",
+        optional:
+        /// The id. PayPal makes one if you omit it.
+        pub id: String,
+        /// The description.
+        pub description: String,
+        /// The [category](https://developer.paypal.com/docs/api/catalog-products/v1/#products_create), such as `SOFTWARE`.
+        pub category: String,
+        /// The page of the product's image.
+        pub image_url: String,
+        /// The home page of the product.
+        pub home_url: String,
+    }
 }
 
 /// A product, which plans are made for.

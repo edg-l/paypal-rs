@@ -17,7 +17,7 @@ REPO = "repos/paypal/paypal-rest-api-specifications/contents/openapi"
 TYPES = {
     "checkout_orders_v2": {
         "OrderPayload": "order_request",
-        "OrderPaymentSource": "payment_source",
+        "PaymentSource": "payment_source",
         "PaymentSourceResponse": "payment_source_response",
         "Order": "order",
     },

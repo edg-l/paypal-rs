@@ -1,8 +1,4 @@
-use paypal_rs::{
-    api::orders::*,
-    data::{common::AddressBuilder, orders::*},
-};
-use paypal_rs::{Client, PaypalEnv};
+use paypal_rs::{orders::*, Client, PaypalEnv};
 use wiremock::matchers::{basic_auth, bearer_token, body_string, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -44,47 +40,23 @@ async fn test_create_order() -> color_eyre::Result<()> {
 
     let client = create_client(&mock_server.uri());
 
-    let order = OrderPayloadBuilder::default()
-        .intent(Intent::Authorize)
-        .purchase_units(vec![PurchaseUnitBuilder::default()
-            .reference_id("d9f80740-38f0-11e8-b467-0ed5f89f718b")
-            .amount(Amount::usd("100.00"))
-            .build()?])
-        .payment_source(
-            OrderPaymentSourceBuilder::default()
-                .card(
-                    PaymentCardBuilder::default()
-                        .number("4111111111111111")
-                        .expiry("2020-02")
-                        .name("John Doe")
-                        .billing_address(
-                            AddressBuilder::default()
-                                .address_line_1("2211 N First Street")
-                                .address_line_2("17.3.160")
-                                .admin_area_1("CA")
-                                .admin_area_2("San Jose")
-                                .postal_code("95131")
-                                .country_code("US")
-                                .build()?,
-                        )
-                        .stored_credential(
-                            StoredCredentialBuilder::default()
-                                .payment_initiator("MERCHANT")
-                                .payment_type("RECURRING")
-                                .usage("SUBSEQUENT")
-                                .previous_network_transaction_reference(
-                                    TransactionReferenceBuilder::default()
-                                        .id("156GHJ654SFH543")
-                                        .network("VISA")
-                                        .build()?,
-                                )
-                                .build()?,
-                        )
-                        .build()?,
-                )
-                .build()?,
-        )
-        .build()?;
+    let address = Address::new()
+        .address_line_1("2211 N First Street")
+        .address_line_2("17.3.160")
+        .admin_area_1("CA")
+        .admin_area_2("San Jose")
+        .postal_code("95131")
+        .country_code("US");
+    let credential = StoredCredential::new("MERCHANT", "RECURRING")
+        .usage("SUBSEQUENT")
+        .previous_network_transaction_reference(TransactionReference::new("156GHJ654SFH543").network("VISA"));
+    let card = PaymentCard::new()
+        .number("4111111111111111")
+        .expiry("2020-02")
+        .name("John Doe")
+        .billing_address(address)
+        .stored_credential(credential);
+    let order = OrderPayload::authorize(Money::usd("100.00")).payment_source(PaymentSource::new().card(card));
 
     let order = client.execute(&CreateOrder::new(order)).await?;
     assert_eq!(order.status, OrderStatus::Completed);
@@ -92,4 +64,21 @@ async fn test_create_order() -> color_eyre::Result<()> {
     assert_eq!(authorization.id, "0AW2184448108334S");
 
     Ok(())
+}
+
+#[test]
+fn paypal_checkout_json() {
+    let payload = OrderPayload::capture(Money::eur("10.00")).paypal("https://a.example", "https://b.example");
+    assert_eq!(
+        serde_json::to_value(payload).unwrap(),
+        serde_json::json!({
+            "intent": "CAPTURE",
+            "purchase_units": [{ "amount": { "currency_code": "EUR", "value": "10.00" } }],
+            "payment_source": { "paypal": { "experience_context": {
+                "return_url": "https://a.example",
+                "cancel_url": "https://b.example",
+                "user_action": "PAY_NOW"
+            } } }
+        })
+    );
 }

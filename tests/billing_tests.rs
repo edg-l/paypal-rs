@@ -2,9 +2,7 @@
 
 mod common;
 
-use paypal_rs::api::{payouts::*, subscriptions::*, vault::*};
-use paypal_rs::data::common::{Currency, Money, PageQueryBuilder};
-use paypal_rs::data::{payouts::*, subscriptions::*, vault::*};
+use paypal_rs::{payouts::*, subscriptions::*, vault::*};
 use serde_json::json;
 use wiremock::matchers::{body_json, method, path, query_param};
 use wiremock::{Mock, ResponseTemplate};
@@ -30,27 +28,8 @@ async fn create_plan() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let monthly = BillingCycleBuilder::default()
-        .frequency(FrequencyBuilder::default().interval_unit(IntervalUnit::Month).build()?)
-        .tenure_type(TenureType::Regular)
-        .sequence(1u32)
-        .pricing_scheme(
-            PricingSchemeBuilder::default()
-                .fixed_price(Money::eur("5.00"))
-                .build()?,
-        )
-        .total_cycles(0u32)
-        .build()?;
-    let payload = PlanPayloadBuilder::default()
-        .product_id("PROD-1")
-        .name("Monthly")
-        .billing_cycles(vec![monthly])
-        .payment_preferences(
-            PaymentPreferencesBuilder::default()
-                .payment_failure_threshold(3u32)
-                .build()?,
-        )
-        .build()?;
+    let payload = PlanPayload::new("PROD-1", "Monthly", [BillingCycle::monthly(Money::eur("5.00"))])
+        .payment_preferences(PaymentPreferences::new().payment_failure_threshold(3));
     let plan = client.execute(&CreatePlan::new(payload)).await?;
     assert_eq!(plan.status, Some(PlanStatus::Active));
     Ok(())
@@ -67,8 +46,7 @@ async fn cancel_subscription() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let reason = SubscriptionReason::new("Too expensive");
-    client.execute(&CancelSubscription::new("I-1", reason)).await?;
+    client.execute(&CancelSubscription::new("I-1", "Too expensive")).await?;
     Ok(())
 }
 
@@ -116,21 +94,37 @@ async fn payout_and_its_second_page() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let item = PayoutItemPayloadBuilder::default()
-        .receiver("someone@example.com")
-        .amount(PayoutAmount::new(Currency::EUR, "3.00"))
-        .recipient_type(RecipientType::Email)
-        .build()?;
-    let payload = PayoutPayloadBuilder::default()
-        .sender_batch_header(SenderBatchHeaderBuilder::default().sender_batch_id("january").build()?)
-        .items(vec![item])
-        .build()?;
+    let item = PayoutItemPayload::to_email("someone@example.com", Money::eur("3.00"));
+    let payload = PayoutPayload::new(SenderBatchHeader::new().sender_batch_id("january"), [item]);
     let payout = client.execute(&CreatePayout::new(payload)).await?;
 
-    let query = PageQueryBuilder::default().page(2u32).build()?;
-    let batch = client
-        .execute(&GetPayout::new(payout.batch_header.payout_batch_id, query))
-        .await?;
+    let second = GetPayout::new(payout.batch_header.payout_batch_id).query(PageQuery::new().page(2));
+    let batch = client.execute(&second).await?;
     assert!(batch.items.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
+async fn fetch_all_pages() -> color_eyre::Result<()> {
+    let (server, client) = common::start().await;
+    for page in 1..=3 {
+        Mock::given(method("GET"))
+            .and(path("/v1/billing/plans"))
+            .and(query_param("product_id", "PROD-1"))
+            .and(query_param("total_required", "true"))
+            .and(query_param("page", page.to_string()))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "plans": [{ "id": format!("P-{page}") }], "total_pages": 3 })),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+
+    let list = ListPlans::new().query(PlanQuery::new().product_id("PROD-1"));
+    let plans = client.fetch_all(&list).await?;
+    let ids: Vec<_> = plans.iter().map(|plan| plan.id.as_str()).collect();
+    assert_eq!(ids, ["P-1", "P-2", "P-3"]);
     Ok(())
 }

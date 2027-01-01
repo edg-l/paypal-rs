@@ -1,14 +1,12 @@
 //! Receive events from PayPal, such as a completed payment.
 //!
-//! Create a webhook once, and check every request to its address with [Client::verify_webhook].
-//!
 //! Reference: <https://developer.paypal.com/docs/api/webhooks/v1/>
 
 use reqwest::header::HeaderMap;
 
+use crate::endpoint::endpoint;
 use crate::{
     data::{common::*, webhooks::*},
-    endpoint::endpoint,
     errors::WebhookError,
     Client,
 };
@@ -64,7 +62,7 @@ endpoint! {
     /// Lists the events of the last 30 days.
     GET "/v1/notifications/webhooks-events" => WebhookEventList,
     ListWebhookEvents {
-        query query: EventQuery,
+        default_query query: EventQuery,
     }
 }
 
@@ -81,7 +79,7 @@ endpoint! {
     POST "/v1/notifications/webhooks-events/{}/resend" => WebhookEvent,
     ResendWebhookEvent {
         path event_id: "The id of the event.",
-        body payload: ResendPayload,
+        default_body payload: ResendPayload,
     }
 }
 
@@ -137,7 +135,7 @@ impl Client {
     /// # Examples
     ///
     /// ```no_run
-    /// use paypal_rs::{data::webhooks::EventResource, errors::WebhookError, Client};
+    /// use paypal_rs::{webhooks::*, Client};
     /// use reqwest::header::HeaderMap;
     ///
     /// async fn on_webhook(client: &Client, headers: &HeaderMap, body: &[u8]) -> Result<(), WebhookError> {

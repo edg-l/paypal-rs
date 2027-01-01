@@ -1,6 +1,6 @@
 //! The payment methods that fund an order, a subscription or a saved payment token.
 
-use derive_builder::Builder;
+use crate::payload::{payload, IntoField};
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 
@@ -9,158 +9,164 @@ use super::orders::{
     LandingPage, PayeePreferred, PayerName, Phone, PhoneNumber, ShippingPreference, TaxInfo, UserAction,
 };
 
-/// The payment method of an order. Set one of the fields.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct OrderPaymentSource {
-    /// A credit or debit card.
-    pub card: Option<PaymentCard>,
-    /// The PayPal account of the buyer.
-    pub paypal: Option<PaypalWallet>,
-    /// The Venmo account of the buyer.
-    pub venmo: Option<VenmoWallet>,
-    /// Apple Pay.
-    pub apple_pay: Option<ApplePay>,
-    /// Google Pay.
-    pub google_pay: Option<GooglePay>,
-    /// Bancontact, in Belgium.
-    pub bancontact: Option<LocalPayment>,
-    /// BLIK, in Poland.
-    pub blik: Option<LocalPayment>,
-    /// eps, in Austria.
-    pub eps: Option<LocalPayment>,
-    /// iDEAL, in the Netherlands.
-    pub ideal: Option<LocalPayment>,
-    /// MyBank, in Italy.
-    pub mybank: Option<LocalPayment>,
-    /// Przelewy24, in Poland.
-    pub p24: Option<LocalPayment>,
-    /// Trustly, in several European countries.
-    pub trustly: Option<LocalPayment>,
+payload! {
+    /// The payment method of an order. Set one of the fields.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PaymentSource {
+        optional:
+        /// A credit or debit card.
+        pub card: PaymentCard,
+        /// The PayPal account of the buyer.
+        pub paypal: PaypalWallet,
+        /// The Venmo account of the buyer.
+        pub venmo: VenmoWallet,
+        /// Apple Pay.
+        pub apple_pay: ApplePay,
+        /// Google Pay.
+        pub google_pay: GooglePay,
+        /// Bancontact, in Belgium.
+        pub bancontact: LocalPayment,
+        /// BLIK, in Poland.
+        pub blik: LocalPayment,
+        /// eps, in Austria.
+        pub eps: LocalPayment,
+        /// iDEAL, in the Netherlands.
+        pub ideal: LocalPayment,
+        /// MyBank, in Italy.
+        pub mybank: LocalPayment,
+        /// Przelewy24, in Poland.
+        pub p24: LocalPayment,
+        /// Trustly, in several European countries.
+        pub trustly: LocalPayment,
+        /// A billing agreement.
+        pub token: PaymentSourceToken,
+    }
 }
 
-/// A payment card.
-///
-/// Handling card numbers yourself needs PCI compliance. PayPal's card fields avoid that.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PaymentCard {
-    /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
-    pub vault_id: Option<String>,
-    /// The card owner name.
-    pub name: Option<String>,
-    /// The card number.
-    pub number: Option<String>,
-    /// The expiry date, as `YYYY-MM`.
-    pub expiry: Option<String>,
-    /// The security code.
-    pub security_code: Option<String>,
-    /// The one-time token that PayPal's card fields made. Replaces the card details.
-    pub single_use_token: Option<String>,
-    /// The billing address.
-    pub billing_address: Option<Address>,
-    /// Options such as saving the payment method.
-    pub attributes: Option<PaymentAttributes>,
-    /// Details about a payment with a card that was saved earlier.
-    pub stored_credential: Option<StoredCredential>,
-    /// Where the buyer returns after a 3D Secure check.
-    pub experience_context: Option<ReturnUrls>,
+payload! {
+    /// A payment card.
+    ///
+    /// Handling card numbers yourself needs PCI compliance. PayPal's card fields avoid that.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PaymentCard {
+        optional:
+        /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
+        pub vault_id: String,
+        /// The card owner name.
+        pub name: String,
+        /// The card number.
+        pub number: String,
+        /// The expiry date, as `YYYY-MM`.
+        pub expiry: String,
+        /// The security code.
+        pub security_code: String,
+        /// The one-time token that PayPal's card fields made. Replaces the card details.
+        pub single_use_token: String,
+        /// The billing address.
+        pub billing_address: Address,
+        /// Options such as saving the payment method.
+        pub attributes: PaymentAttributes,
+        /// Details about a payment with a card that was saved earlier.
+        pub stored_credential: StoredCredential,
+        /// Where the buyer returns after a 3D Secure check.
+        pub experience_context: ReturnUrls,
+    }
 }
 
-/// A transaction reference.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct TransactionReference {
-    /// The transaction id.
-    pub id: String,
-    /// The transaction network, e.g "VISA"
-    #[builder(default)]
-    pub network: Option<String>,
+payload! {
+    /// A transaction reference.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct TransactionReference {
+        /// The transaction id.
+        pub id: String,
+        optional:
+        /// The transaction network, e.g "VISA"
+        pub network: String,
+    }
 }
 
-/// Tells the card network that a card was saved earlier.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct StoredCredential {
-    /// The payment initiator, e.g "MERCHANT"
-    pub payment_initiator: String,
-    /// The payment type, e.g "RECURRING"
-    pub payment_type: String,
-    /// The stored credential usage, e.g: SUBSEQUENT
-    #[builder(default)]
-    pub usage: Option<String>,
-    /// The transaction that this one follows.
-    #[builder(default)]
-    pub previous_network_transaction_reference: Option<TransactionReference>,
+payload! {
+    /// Tells the card network that a card was saved earlier.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct StoredCredential {
+        /// The payment initiator, e.g "MERCHANT"
+        pub payment_initiator: String,
+        /// The payment type, e.g "RECURRING"
+        pub payment_type: String,
+        optional:
+        /// The stored credential usage, e.g: SUBSEQUENT
+        pub usage: String,
+        /// The transaction that this one follows.
+        pub previous_network_transaction_reference: TransactionReference,
+    }
 }
 
-/// Where the buyer returns from a page outside of your site.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct ReturnUrls {
-    /// The page where the buyer returns after approving.
-    pub return_url: Option<String>,
-    /// The page where the buyer returns after cancelling.
-    pub cancel_url: Option<String>,
+payload! {
+    /// Where the buyer returns from a page outside of your site.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct ReturnUrls {
+        optional:
+        /// The page where the buyer returns after approving.
+        pub return_url: String,
+        /// The page where the buyer returns after cancelling.
+        pub cancel_url: String,
+    }
 }
 
-/// A payment from a PayPal account.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PaypalWallet {
-    /// How the approval pages look and where they return to.
-    pub experience_context: Option<PaypalExperienceContext>,
-    /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
-    pub vault_id: Option<String>,
-    /// The email address of the account.
-    pub email_address: Option<String>,
-    /// The name of the buyer.
-    pub name: Option<PayerName>,
-    /// The phone number of the buyer.
-    pub phone: Option<Phone>,
-    /// The birth date of the buyer.
-    pub birth_date: Option<chrono::NaiveDate>,
-    /// The tax information of the buyer.
-    pub tax_info: Option<TaxInfo>,
-    /// The address of the buyer.
-    pub address: Option<Address>,
-    /// The id of an approved billing agreement.
-    pub billing_agreement_id: Option<String>,
-    /// Options such as saving the payment method.
-    pub attributes: Option<PaymentAttributes>,
-    /// Details about a payment with an account that was saved earlier.
-    pub stored_credential: Option<PaypalStoredCredential>,
+payload! {
+    /// A payment from a PayPal account.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PaypalWallet {
+        optional:
+        /// How the approval pages look and where they return to.
+        pub experience_context: PaypalExperienceContext,
+        /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
+        pub vault_id: String,
+        /// The email address of the account.
+        pub email_address: String,
+        /// The name of the buyer.
+        pub name: PayerName,
+        /// The phone number of the buyer.
+        pub phone: Phone,
+        /// The birth date of the buyer.
+        pub birth_date: chrono::NaiveDate,
+        /// The tax information of the buyer.
+        pub tax_info: TaxInfo,
+        /// The address of the buyer.
+        pub address: Address,
+        /// The id of an approved billing agreement.
+        pub billing_agreement_id: String,
+        /// Options such as saving the payment method.
+        pub attributes: PaymentAttributes,
+        /// Details about a payment with an account that was saved earlier.
+        pub stored_credential: PaypalStoredCredential,
+    }
 }
 
-/// Customizes the approval pages of PayPal.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PaypalExperienceContext {
-    /// The page where the buyer returns after approving.
-    pub return_url: Option<String>,
-    /// The page where the buyer returns after cancelling.
-    pub cancel_url: Option<String>,
-    /// The name to show instead of the business name of the PayPal account.
-    pub brand_name: Option<String>,
-    /// The BCP 47-formatted locale of the PayPal pages, such as `es-ES`.
-    pub locale: Option<String>,
-    /// Whether the button says Continue or Pay Now.
-    pub user_action: Option<UserAction>,
-    /// The first page that the buyer sees.
-    pub landing_page: Option<LandingPage>,
-    /// Where the shipping address comes from.
-    pub shipping_preference: Option<ShippingPreference>,
-    /// Whether the buyer can change their contact information.
-    pub contact_preference: Option<ContactPreference>,
-    /// Whether to accept payment methods that do not pay immediately.
-    pub payment_method_preference: Option<PayeePreferred>,
+payload! {
+    /// Customizes the approval pages of PayPal.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PaypalExperienceContext {
+        optional:
+        /// The page where the buyer returns after approving.
+        pub return_url: String,
+        /// The page where the buyer returns after cancelling.
+        pub cancel_url: String,
+        /// The name to show instead of the business name of the PayPal account.
+        pub brand_name: String,
+        /// The BCP 47-formatted locale of the PayPal pages, such as `es-ES`.
+        pub locale: String,
+        /// Whether the button says Continue or Pay Now.
+        pub user_action: UserAction,
+        /// The first page that the buyer sees.
+        pub landing_page: LandingPage,
+        /// Where the shipping address comes from.
+        pub shipping_preference: ShippingPreference,
+        /// Whether the buyer can change their contact information.
+        pub contact_preference: ContactPreference,
+        /// Whether to accept payment methods that do not pay immediately.
+        pub payment_method_preference: PayeePreferred,
+    }
 }
 
 /// Whether the buyer can change their contact information.
@@ -179,163 +185,161 @@ pub enum ContactPreference {
     Unknown,
 }
 
-/// Tells PayPal what a saved account is charged for.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct PaypalStoredCredential {
-    /// The payment initiator, e.g "MERCHANT"
-    pub payment_initiator: String,
-    /// When the charges happen.
-    #[builder(default)]
-    pub charge_pattern: Option<UsagePattern>,
-    /// The older name of `charge_pattern`.
-    #[builder(default)]
-    pub usage_pattern: Option<UsagePattern>,
-    /// The stored credential usage, e.g: SUBSEQUENT
-    #[builder(default)]
-    pub usage: Option<String>,
+payload! {
+    /// Tells PayPal what a saved account is charged for.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PaypalStoredCredential {
+        /// The payment initiator, e.g "MERCHANT"
+        pub payment_initiator: String,
+        optional:
+        /// When the charges happen.
+        pub charge_pattern: UsagePattern,
+        /// The older name of `charge_pattern`.
+        pub usage_pattern: UsagePattern,
+        /// The stored credential usage, e.g: SUBSEQUENT
+        pub usage: String,
+    }
 }
 
-/// A payment from a Venmo account.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct VenmoWallet {
-    /// How the approval pages look.
-    pub experience_context: Option<VenmoExperienceContext>,
-    /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
-    pub vault_id: Option<String>,
-    /// The email address of the account.
-    pub email_address: Option<String>,
-    /// Options such as saving the payment method.
-    pub attributes: Option<PaymentAttributes>,
+payload! {
+    /// A payment from a Venmo account.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct VenmoWallet {
+        optional:
+        /// How the approval pages look.
+        pub experience_context: VenmoExperienceContext,
+        /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
+        pub vault_id: String,
+        /// The email address of the account.
+        pub email_address: String,
+        /// Options such as saving the payment method.
+        pub attributes: PaymentAttributes,
+    }
 }
 
-/// Customizes the approval pages of Venmo.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct VenmoExperienceContext {
-    /// The name to show instead of the business name of the PayPal account.
-    pub brand_name: Option<String>,
-    /// Where the shipping address comes from.
-    pub shipping_preference: Option<ShippingPreference>,
-    /// Whether the button says Continue or Pay Now.
-    pub user_action: Option<UserAction>,
+payload! {
+    /// Customizes the approval pages of Venmo.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct VenmoExperienceContext {
+        optional:
+        /// The name to show instead of the business name of the PayPal account.
+        pub brand_name: String,
+        /// Where the shipping address comes from.
+        pub shipping_preference: ShippingPreference,
+        /// Whether the button says Continue or Pay Now.
+        pub user_action: UserAction,
+    }
 }
 
-/// A payment with Apple Pay. PayPal's JavaScript SDK confirms it in the browser.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct ApplePay {
-    /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
-    pub vault_id: Option<String>,
-    /// The Apple Pay transaction id.
-    pub id: Option<String>,
-    /// The full name of the buyer.
-    pub name: Option<String>,
-    /// The email address of the buyer.
-    pub email_address: Option<String>,
-    /// The phone number of the buyer.
-    pub phone_number: Option<PhoneNumber>,
-    /// Options such as saving the payment method.
-    pub attributes: Option<PaymentAttributes>,
-    /// Details about a payment with a card that was saved earlier.
-    pub stored_credential: Option<StoredCredential>,
-    /// Where the buyer returns after a check by the bank.
-    pub experience_context: Option<ReturnUrls>,
+payload! {
+    /// A payment with Apple Pay. PayPal's JavaScript SDK confirms it in the browser.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct ApplePay {
+        optional:
+        /// The id of a saved payment method, from a [PaymentToken](super::vault::PaymentToken). Replaces the other details.
+        pub vault_id: String,
+        /// The Apple Pay transaction id.
+        pub id: String,
+        /// The full name of the buyer.
+        pub name: String,
+        /// The email address of the buyer.
+        pub email_address: String,
+        /// The phone number of the buyer.
+        pub phone_number: PhoneNumber,
+        /// Options such as saving the payment method.
+        pub attributes: PaymentAttributes,
+        /// Details about a payment with a card that was saved earlier.
+        pub stored_credential: StoredCredential,
+        /// Where the buyer returns after a check by the bank.
+        pub experience_context: ReturnUrls,
+    }
 }
 
-/// A payment with Google Pay. PayPal's JavaScript SDK confirms it in the browser.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct GooglePay {
-    /// The full name of the buyer.
-    pub name: Option<String>,
-    /// The email address of the buyer.
-    pub email_address: Option<String>,
-    /// The phone number of the buyer.
-    pub phone_number: Option<InternationalPhone>,
-    /// Where the buyer returns after a 3D Secure check.
-    pub experience_context: Option<ReturnUrls>,
+payload! {
+    /// A payment with Google Pay. PayPal's JavaScript SDK confirms it in the browser.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct GooglePay {
+        optional:
+        /// The full name of the buyer.
+        pub name: String,
+        /// The email address of the buyer.
+        pub email_address: String,
+        /// The phone number of the buyer.
+        pub phone_number: InternationalPhone,
+        /// Where the buyer returns after a 3D Secure check.
+        pub experience_context: ReturnUrls,
+    }
 }
 
-/// A payment through a local bank or payment scheme, which the buyer approves on its page.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct LocalPayment {
-    /// The full name of the buyer.
-    pub name: String,
-    /// The two-letter country code of the buyer.
-    pub country_code: String,
-    /// The email address of the buyer. Required for Przelewy24 and Trustly.
-    #[builder(default)]
-    pub email: Option<String>,
-    /// The bank identification code, for iDEAL.
-    #[builder(default)]
-    pub bic: Option<String>,
-    /// How the approval pages look and where they return to.
-    #[builder(default)]
-    pub experience_context: Option<LocalExperienceContext>,
+payload! {
+    /// A payment through a local bank or payment scheme, which the buyer approves on its page.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct LocalPayment {
+        /// The full name of the buyer.
+        pub name: String,
+        /// The two-letter country code of the buyer.
+        pub country_code: String,
+        optional:
+        /// The email address of the buyer. Required for Przelewy24 and Trustly.
+        pub email: String,
+        /// The bank identification code, for iDEAL.
+        pub bic: String,
+        /// How the approval pages look and where they return to.
+        pub experience_context: LocalExperienceContext,
+    }
 }
 
-/// Customizes the approval of a local payment method.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct LocalExperienceContext {
-    /// The page where the buyer returns after approving.
-    pub return_url: Option<String>,
-    /// The page where the buyer returns after cancelling.
-    pub cancel_url: Option<String>,
-    /// The name to show instead of the business name of the PayPal account.
-    pub brand_name: Option<String>,
-    /// The BCP 47-formatted locale of the PayPal pages, such as `es-ES`.
-    pub locale: Option<String>,
-    /// Where the shipping address comes from.
-    pub shipping_preference: Option<ShippingPreference>,
+payload! {
+    /// Customizes the approval of a local payment method.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct LocalExperienceContext {
+        optional:
+        /// The page where the buyer returns after approving.
+        pub return_url: String,
+        /// The page where the buyer returns after cancelling.
+        pub cancel_url: String,
+        /// The name to show instead of the business name of the PayPal account.
+        pub brand_name: String,
+        /// The BCP 47-formatted locale of the PayPal pages, such as `es-ES`.
+        pub locale: String,
+        /// Where the shipping address comes from.
+        pub shipping_preference: ShippingPreference,
+    }
 }
 
-/// Options for a payment method.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct PaymentAttributes {
-    /// Saves the payment method for later payments.
-    pub vault: Option<VaultInstruction>,
-    /// The customer that the payment method is saved for.
-    pub customer: Option<VaultCustomer>,
-    /// How to verify the card. Only for cards.
-    pub verification: Option<CardVerification>,
+payload! {
+    /// Options for a payment method.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct PaymentAttributes {
+        optional:
+        /// Saves the payment method for later payments.
+        pub vault: VaultInstruction,
+        /// The customer that the payment method is saved for.
+        pub customer: VaultCustomer,
+        /// How to verify the card. Only for cards.
+        pub verification: CardVerification,
+    }
 }
 
-/// Saves a payment method when it is used for a payment.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct VaultInstruction {
-    /// When to save the payment method.
-    #[builder(default)]
-    pub store_in_vault: StoreInVault,
-    /// Who uses the saved payment method. Required for PayPal and Venmo.
-    #[builder(default)]
-    pub usage_type: Option<UsageType>,
-    /// The kind of customer.
-    #[builder(default)]
-    pub customer_type: Option<CustomerType>,
-    /// When later charges happen.
-    #[builder(default)]
-    pub usage_pattern: Option<UsagePattern>,
-    /// What the saved payment method is for. Shown to the buyer.
-    #[builder(default)]
-    pub description: Option<String>,
-    /// Whether to create another token when the same account was saved before.
-    #[builder(default)]
-    pub permit_multiple_payment_tokens: Option<bool>,
+payload! {
+    /// Saves a payment method when it is used for a payment.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct VaultInstruction {
+        default:
+        /// When to save the payment method.
+        pub store_in_vault: StoreInVault,
+        optional:
+        /// Who uses the saved payment method. Required for PayPal and Venmo.
+        pub usage_type: UsageType,
+        /// The kind of customer.
+        pub customer_type: CustomerType,
+        /// When later charges happen.
+        pub usage_pattern: UsagePattern,
+        /// What the saved payment method is for. Shown to the buyer.
+        pub description: String,
+        /// Whether to create another token when the same account was saved before.
+        pub permit_multiple_payment_tokens: bool,
+    }
 }
 
 /// When to save a payment method.
@@ -410,12 +414,13 @@ pub enum UsagePattern {
     Unknown,
 }
 
-/// How to verify a card.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into))]
-pub struct CardVerification {
-    /// The method.
-    pub method: VerificationMethod,
+payload! {
+    /// How to verify a card.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct CardVerification {
+        /// The method.
+        pub method: VerificationMethod,
+    }
 }
 
 /// How to verify a card.
@@ -437,15 +442,16 @@ pub enum VerificationMethod {
     Unknown,
 }
 
-/// The customer that owns a saved payment method.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option, into), default)]
-pub struct VaultCustomer {
-    /// The id that PayPal gave the customer when a payment method was first saved.
-    pub id: Option<String>,
-    /// Your own id of the customer.
-    pub merchant_customer_id: Option<String>,
+payload! {
+    /// The customer that owns a saved payment method.
+    #[derive(Debug, Default, Serialize, Deserialize, Clone)]
+    pub struct VaultCustomer {
+        optional:
+        /// The id that PayPal gave the customer when a payment method was first saved.
+        pub id: String,
+        /// Your own id of the customer.
+        pub merchant_customer_id: String,
+    }
 }
 
 /// The card brand or network.
@@ -747,4 +753,36 @@ pub enum VaultStatus {
     /// A value that this crate does not know.
     #[serde(other)]
     Unknown,
+}
+
+payload! {
+    /// Refers to a payment method that the buyer agreed to before.
+    #[derive(Debug, Serialize, Deserialize, Clone)]
+    pub struct PaymentSourceToken {
+        /// The PayPal-generated ID for the token.
+        pub id: String,
+        /// The tokenization method that generated the ID. Can only be `BILLING_AGREEMENT`.
+        pub token_type: String as "type",
+    }
+}
+
+impl PaymentSource {
+    /// Pays from the PayPal account of the buyer, who approves it on PayPal's page and then returns to your site.
+    pub fn from_paypal(return_url: impl IntoField<String>, cancel_url: impl IntoField<String>) -> Self {
+        let context = PaypalExperienceContext::new()
+            .return_url(return_url)
+            .cancel_url(cancel_url)
+            .user_action(UserAction::PayNow);
+        Self::new().paypal(PaypalWallet::new().experience_context(context))
+    }
+
+    /// Pays with a saved PayPal account, by the id of its [PaymentToken](super::vault::PaymentToken).
+    pub fn from_saved_paypal(vault_id: impl IntoField<String>) -> Self {
+        Self::new().paypal(PaypalWallet::new().vault_id(vault_id))
+    }
+
+    /// Pays with a saved card, by the id of its [PaymentToken](super::vault::PaymentToken).
+    pub fn from_saved_card(vault_id: impl IntoField<String>) -> Self {
+        Self::new().card(PaymentCard::new().vault_id(vault_id))
+    }
 }

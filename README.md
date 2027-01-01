@@ -29,7 +29,7 @@ Create an app in the [developer dashboard](https://developer.paypal.com/dashboar
 id and a secret. Then create an order, send the buyer to its approval page, and capture the payment when they return.
 
 ```rust,no_run
-use paypal_rs::{api::orders::*, data::orders::*, Client, PaypalEnv};
+use paypal_rs::{orders::*, Client, PaypalEnv};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -39,22 +39,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         PaypalEnv::Sandbox,
     );
 
-    let context = PaypalExperienceContextBuilder::default()
-        .return_url("https://example.com/return")
-        .cancel_url("https://example.com/cancel")
-        .user_action(UserAction::PayNow)
-        .build()?;
-    let wallet = PaypalWalletBuilder::default().experience_context(context).build()?;
-    let payload = OrderPayloadBuilder::default()
-        .intent(Intent::Capture)
-        .purchase_units(vec![PurchaseUnit::new(Amount::eur("10.00"))])
-        .payment_source(OrderPaymentSourceBuilder::default().paypal(wallet).build()?)
-        .build()?;
+    let payload = OrderPayload::capture(Money::eur("10.00"))
+        .paypal("https://example.com/return", "https://example.com/cancel");
     let order = client.execute(&CreateOrder::new(payload)).await?;
     println!("Send the buyer to {:?}", order.approval_url());
 
     // After the buyer approved the order:
-    let order = client.execute(&CaptureOrder::new(&order.id)).await?;
+    let order = client.execute(&CaptureOrder::new(&order.id).request_id("capture-42")).await?;
     for capture in order.captures() {
         println!("Captured {}", capture.id);
     }
@@ -63,6 +54,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 The payment source can also be a card, Venmo, Apple Pay, Google Pay, or a local method such as iDEAL or Bancontact.
+
+## How it fits together
+
+Each API has a module, such as `orders`, `payments` or `subscriptions`. Importing everything from it is enough to use it.
+
+Every call is a type, such as `CreateOrder`, that you pass to `Client::execute`. What you send is a payload: `new` takes
+the fields that PayPal requires, and a method for each other field adds to it.
+
+```rust
+use paypal_rs::orders::*;
+
+let mug = PurchaseUnit::new(Money::eur("10.00"))
+    .description("A mug")
+    .invoice_id("2024-0042");
+let payload = OrderPayload::new(Intent::Capture, [mug]);
+```
+
+`Client::fetch_all` returns the items of every page of a list, such as all plans with `ListPlans::new()`.
 
 The client logs in by itself and renews its access token before it expires. Clones share the token. Create one client
 and clone it wherever you need it.
@@ -73,7 +82,7 @@ A buyer can pay and close the tab before they return to your site. PayPal tells 
 `Client::verify_webhook` asks PayPal whether the event is genuine, and returns it with a typed resource:
 
 ```rust,no_run
-use paypal_rs::{data::webhooks::EventResource, errors::WebhookError, Client};
+use paypal_rs::{webhooks::*, Client};
 use reqwest::header::HeaderMap;
 
 async fn on_event(client: &Client, headers: &HeaderMap, body: &[u8]) -> Result<(), WebhookError> {
@@ -87,13 +96,26 @@ async fn on_event(client: &Client, headers: &HeaderMap, body: &[u8]) -> Result<(
 
 Pass the body exactly as it arrived. The `webhook` example is a complete server with axum.
 
-## Errors
+## Errors and retries
 
-A call returns a `ResponseError`, which tells apart a refusal by PayPal (`ApiError`), a failed connection (`HttpError`)
-and a response that could not be read (`DecodeError`, `UnexpectedResponse`).
+`ResponseError::issue` returns PayPal's code for what went wrong:
 
-Set `HeaderParams::request_id` and call `execute_ext` for anything that moves money. PayPal then performs the call
-once, even if you retry it after a network error.
+```rust,no_run
+use paypal_rs::{orders::*, Client};
+
+async fn capture(client: &Client, order_id: &str) {
+    let capture = CaptureOrder::new(order_id).request_id(format!("capture-{order_id}"));
+    match client.execute(&capture).await {
+        Ok(order) => println!("{:?}", order.status),
+        Err(error) if error.issue() == Some("INSTRUMENT_DECLINED") => println!("Ask for another card"),
+        Err(error) => println!("{error}"),
+    }
+}
+```
+
+Give every call that moves money a `request_id`. PayPal performs calls with the same id once, and the client then
+repeats the call by itself after a network or server error. It also repeats calls that only read. Calls that PayPal
+offers no such protection for have no `request_id` method and are never repeated. `Client::max_retries` sets the limit.
 
 ## Examples
 

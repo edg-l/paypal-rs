@@ -1,11 +1,6 @@
 mod common;
 
-use paypal_rs::api::payments::*;
-use paypal_rs::data::common::Money;
-use paypal_rs::data::invoice::PaymentTermType;
-use paypal_rs::data::orders::{CardBrand, Order, OrderStatus, TaxIdType};
-use paypal_rs::data::payment::*;
-use paypal_rs::HeaderParams;
+use paypal_rs::{invoices::PaymentTermType, orders::*, payments::*};
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, ResponseTemplate};
@@ -64,14 +59,10 @@ async fn partial_refund() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let payload = RefundPayloadBuilder::default().amount(Money::eur("2.50")).build()?;
-    let headers = HeaderParams {
-        request_id: Some("refund-1".to_string()),
-        ..Default::default()
-    };
-    let refund = client
-        .execute_ext(&RefundCapturedPayment::new("CAP1", payload), headers)
-        .await?;
+    let refund = RefundCapturedPayment::new("CAP1")
+        .payload(RefundPayload::partial(Money::eur("2.50")))
+        .request_id("refund-1");
+    let refund = client.execute(&refund).await?;
     assert_eq!(refund.status, RefundStatus::Completed);
     Ok(())
 }

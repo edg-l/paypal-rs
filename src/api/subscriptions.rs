@@ -2,16 +2,15 @@
 //!
 //! Reference: <https://developer.paypal.com/docs/api/subscriptions/v1/>
 
-use crate::{
-    data::{common::*, subscriptions::*},
-    endpoint::endpoint,
-};
+use crate::data::{common::*, subscriptions::*};
+use crate::endpoint::{endpoint, paged};
 
 endpoint! {
     /// Creates a plan for a product.
     POST "/v1/billing/plans" => Plan,
     CreatePlan {
         body payload: PlanPayload,
+        idempotent request_id,
     }
 }
 
@@ -19,9 +18,11 @@ endpoint! {
     /// Lists plans. The items lack some fields of a plan.
     GET "/v1/billing/plans" => PlanList,
     ListPlans {
-        query query: PlanQuery,
+        default_query query: PlanQuery,
     }
 }
+
+paged!(ListPlans, Plan, plans);
 
 endpoint! {
     /// Shows details for a plan, by ID.
@@ -72,6 +73,7 @@ endpoint! {
     POST "/v1/billing/subscriptions" => Subscription,
     CreateSubscription {
         body payload: SubscriptionPayload,
+        idempotent request_id,
     }
 }
 
@@ -102,7 +104,7 @@ endpoint! {
 }
 
 endpoint! {
-    /// Suspends a subscription.
+    /// Suspends a subscription, for a reason such as `"Requested by the customer"`.
     POST "/v1/billing/subscriptions/{}/suspend" => (),
     SuspendSubscription {
         path subscription_id: "The id of the subscription.",
@@ -111,7 +113,7 @@ endpoint! {
 }
 
 endpoint! {
-    /// Cancels a subscription. This cannot be undone.
+    /// Cancels a subscription, for a reason such as `"Requested by the customer"`. This cannot be undone.
     POST "/v1/billing/subscriptions/{}/cancel" => (),
     CancelSubscription {
         path subscription_id: "The id of the subscription.",
@@ -120,7 +122,7 @@ endpoint! {
 }
 
 endpoint! {
-    /// Activates a suspended subscription.
+    /// Activates a suspended subscription, for a reason such as `"Requested by the customer"`.
     POST "/v1/billing/subscriptions/{}/activate" => (),
     ActivateSubscription {
         path subscription_id: "The id of the subscription.",
@@ -131,13 +133,12 @@ endpoint! {
 endpoint! {
     /// Collects the unpaid amount of a subscription.
     ///
-    /// Set [HeaderParams::request_id](crate::HeaderParams::request_id) to be able to retry it without collecting it twice.
-    ///
     /// The response is `None` while the payment is still being processed.
     POST "/v1/billing/subscriptions/{}/capture" => Option<SubscriptionTransaction>,
     CaptureSubscription {
         path subscription_id: "The id of the subscription.",
         body payload: SubscriptionCapture,
+        idempotent request_id,
     }
 }
 

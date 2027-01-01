@@ -1,9 +1,6 @@
 mod common;
 
-use paypal_rs::api::invoice::*;
-use paypal_rs::data::{common::Money, invoice::*};
-use paypal_rs::errors::ResponseError;
-use paypal_rs::{HeaderParams, Query};
+use paypal_rs::{invoices::*, HeaderParams, ResponseError};
 use serde_json::json;
 use wiremock::matchers::{body_json, header, method, path, query_param};
 use wiremock::{Mock, ResponseTemplate};
@@ -85,9 +82,7 @@ async fn send_returns_link() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let link = client
-        .execute(&SendInvoice::new("INV2-TEST", SendInvoicePayload::default()))
-        .await?;
+    let link = client.execute(&SendInvoice::new("INV2-TEST")).await?;
     assert_eq!(link.rel.as_deref(), Some("payer-view"));
     Ok(())
 }
@@ -109,15 +104,12 @@ async fn list_sends_query_and_auth_assertion() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let query = Query {
-        page: Some(2),
-        ..Default::default()
-    };
+    let list = ListInvoices::new().query(PageQuery::new().page(2));
     let headers = HeaderParams {
         merchant_payer_id: Some("MERCHANT".to_string()),
         ..Default::default()
     };
-    client.execute_ext(&ListInvoices::new(query), headers).await?;
+    client.execute_ext(&list, headers).await?;
     Ok(())
 }
 
@@ -151,11 +143,9 @@ async fn record_payment() -> color_eyre::Result<()> {
         .mount(&server)
         .await;
 
-    let payment = PaymentDetailBuilder::default()
+    let payment = PaymentDetail::new(PaymentMethod::Cash)
         .payment_date(chrono::NaiveDate::from_ymd_opt(2023, 5, 15).unwrap())
-        .method(PaymentMethod::Cash)
-        .amount(Money::eur("10.00"))
-        .build()?;
+        .amount(Money::eur("10.00"));
     let reference = client.execute(&RecordInvoicePayment::new("INV2-TEST", payment)).await?;
     assert_eq!(reference.payment_id, "EXTR-1");
     Ok(())

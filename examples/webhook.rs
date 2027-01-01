@@ -11,7 +11,7 @@ use axum::{
     Router,
 };
 use color_eyre::Result;
-use paypal_rs::{data::webhooks::EventResource, errors::WebhookError, Client, PaypalEnv};
+use paypal_rs::{webhooks::*, Client, PaypalEnv};
 
 #[derive(Clone)]
 struct App {

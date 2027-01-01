@@ -133,3 +133,13 @@ async fn invalid_header_is_an_error() {
     let result = client.execute_ext(&ListWebhooks::new(), headers).await;
     assert!(matches!(result, Err(ResponseError::InvalidHeader(_))));
 }
+
+/// The event is one that the sandbox sent after a refund.
+#[test]
+fn genuine_refund_event() {
+    let event: WebhookEvent = serde_json::from_str(include_str!("resources/refund_event.json")).unwrap();
+    let EventResource::Refund(refund) = event.typed_resource().unwrap() else {
+        panic!("not a refund");
+    };
+    assert_eq!(refund.amount, Some(Money::eur("2.00")));
+}

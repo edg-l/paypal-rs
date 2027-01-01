@@ -194,3 +194,98 @@ async fn payout() -> Result<()> {
     }
     Ok(())
 }
+
+fn test_card() -> PaymentCard {
+    PaymentCard::new()
+        .number("4111111111111111")
+        .expiry("2030-01")
+        .security_code("123")
+        .name("Test Buyer")
+}
+
+/// Pays with a test card, which needs no buyer to approve it. <https://developer.paypal.com/api/rest/sandbox/card-testing/>
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn card_payment_and_refund() -> Result<()> {
+    use paypal_rs::payments::*;
+
+    let client = client();
+    let payload = OrderPayload::capture(Money::eur("10.00")).payment_source(PaymentSource::new().card(test_card()));
+    let order = client
+        .execute(&CreateOrder::new(payload).request_id(unique("card")))
+        .await?;
+    assert_eq!(order.status, OrderStatus::Completed, "{order:#?}");
+    let capture = order.captures().next().unwrap();
+    assert_eq!(capture.status, CaptureStatus::Completed, "{capture:#?}");
+
+    let partial = RefundCapturedPayment::new(&capture.id)
+        .payload(RefundPayload::partial(Money::eur("4.00")))
+        .request_id(unique("partial"));
+    let refund = client.execute(&partial).await?;
+    assert_eq!(client.execute(&partial).await?.id, refund.id);
+    assert_eq!(refund.amount, Some(Money::eur("4.00")));
+    client.execute(&GetRefund::new(&refund.id)).await?;
+
+    let rest = RefundCapturedPayment::new(&capture.id).request_id(unique("rest"));
+    assert_eq!(client.execute(&rest).await?.amount, Some(Money::eur("6.00")));
+    let capture = client.execute(&GetCapturedPayment::new(&capture.id)).await?;
+    assert_eq!(capture.status, CaptureStatus::Refunded);
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn authorize_capture_and_void() -> Result<()> {
+    use paypal_rs::payments::*;
+
+    let client = client();
+    let payload = OrderPayload::authorize(Money::eur("10.00")).payment_source(PaymentSource::new().card(test_card()));
+    let order = client
+        .execute(&CreateOrder::new(payload).request_id(unique("authorize")))
+        .await?;
+    let authorization = order.authorizations().next().unwrap();
+    assert_eq!(authorization.status, AuthorizationStatus::Created);
+
+    let part = CaptureAuthorizedPayment::new(&authorization.id)
+        .payload(CapturePayload::partial(Money::eur("3.00")))
+        .request_id(unique("part"));
+    assert_eq!(client.execute(&part).await?.amount, Some(Money::eur("3.00")));
+    client.execute(&VoidAuthorizedPayment::new(&authorization.id)).await?;
+    client.execute(&GetAuthorizedPayment::new(&authorization.id)).await?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn save_a_card_and_pay_with_it() -> Result<()> {
+    let client = client();
+    let setup = SetupCard::new()
+        .number("4111111111111111")
+        .expiry("2030-01")
+        .security_code("123")
+        .name("Test Buyer");
+    let setup = SetupTokenPayload::new(SetupPaymentSource::new().card(setup));
+    let setup = client.execute(&CreateSetupToken::new(setup)).await?;
+    assert_eq!(setup.status, Some(SetupTokenStatus::Approved));
+    let token = client
+        .execute(&CreatePaymentToken::new(PaymentTokenPayload::from_setup_token(
+            &setup.id,
+        )))
+        .await?;
+
+    client.execute(&GetPaymentToken::new(&token.id)).await?;
+
+    // The sandbox answers with an empty list even for a customer that has a token.
+    let customer = token.customer.clone().unwrap().id.unwrap();
+    client
+        .fetch_all(&ListPaymentTokens::new(PaymentTokenQuery::new(customer)))
+        .await?;
+
+    let payload = OrderPayload::capture(Money::eur("5.00")).payment_source(PaymentSource::from_saved_card(&token.id));
+    let order = client
+        .execute(&CreateOrder::new(payload).request_id(unique("saved-card")))
+        .await?;
+    client.execute(&DeletePaymentToken::new(&token.id)).await?;
+    assert_eq!(order.status, OrderStatus::Completed, "{order:#?}");
+    Ok(())
+}

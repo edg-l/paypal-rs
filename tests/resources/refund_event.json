@@ -1,0 +1,67 @@
+{
+  "id": "WH-1TU27621CM234254H-2XN28432UU7393158",
+  "create_time": "2027-01-01T18:19:39.561Z",
+  "resource_type": "refund",
+  "event_type": "PAYMENT.CAPTURE.REFUNDED",
+  "summary": "A € 2.0 EUR capture payment was refunded",
+  "resource": {
+    "seller_payable_breakdown": {
+      "gross_amount": {
+        "currency_code": "EUR",
+        "value": "2.00"
+      },
+      "paypal_fee": {
+        "currency_code": "EUR",
+        "value": "0.00"
+      },
+      "net_amount": {
+        "currency_code": "EUR",
+        "value": "2.00"
+      },
+      "total_refunded_amount": {
+        "currency_code": "EUR",
+        "value": "2.00"
+      }
+    },
+    "amount": {
+      "currency_code": "EUR",
+      "value": "2.00"
+    },
+    "update_time": "2027-01-01T10:19:26-08:00",
+    "create_time": "2027-01-01T10:19:26-08:00",
+    "links": [
+      {
+        "href": "https://api.sandbox.paypal.com/v2/payments/refunds/04692785GX275132R",
+        "rel": "self",
+        "method": "GET"
+      },
+      {
+        "href": "https://api.sandbox.paypal.com/v2/payments/captures/77S4231466886822G",
+        "rel": "up",
+        "method": "GET"
+      }
+    ],
+    "id": "04692785GX275132R",
+    "payer": {
+      "email_address": "merchant@example.com",
+      "merchant_id": "MERCHANT"
+    },
+    "status": "COMPLETED"
+  },
+  "links": [
+    {
+      "href": "https://api.sandbox.paypal.com/v1/notifications/webhooks-events/WH-1TU27621CM234254H-2XN28432UU7393158",
+      "rel": "self",
+      "method": "GET",
+      "encType": "application/json"
+    },
+    {
+      "href": "https://api.sandbox.paypal.com/v1/notifications/webhooks-events/WH-1TU27621CM234254H-2XN28432UU7393158/resend",
+      "rel": "resend",
+      "method": "POST",
+      "encType": "application/json"
+    }
+  ],
+  "event_version": "1.0",
+  "resource_version": "2.0"
+}

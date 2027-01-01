@@ -19,12 +19,21 @@ fn client() -> Client {
     )
 }
 
+/// Returns an id that no earlier run has used.
+fn unique(name: &str) -> String {
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_millis();
+    format!("paypal-rs-{name}-{now}")
+}
+
 #[tokio::test]
 #[ignore = "needs sandbox credentials"]
 async fn order() -> Result<()> {
     let client = client();
     let payload = OrderPayload::capture(Money::eur("10.00")).paypal(RETURN_URL, CANCEL_URL);
-    let order = client.execute(&CreateOrder::new(payload)).await?;
+    let create = CreateOrder::new(payload).request_id(unique("order"));
+    let order = client.execute(&create).await?;
+    let repeated = client.execute(&create).await?;
+    assert_eq!(order.id, repeated.id);
     assert_eq!(order.status, OrderStatus::PayerActionRequired);
     assert!(order.approval_url().is_some());
 
@@ -36,6 +45,9 @@ async fn order() -> Result<()> {
     let order = client.execute(&ShowOrderDetails::new(&order.id)).await?;
     let amount = order.purchase_units.unwrap()[0].amount.clone().unwrap();
     assert_eq!(amount.value, "12.00");
+
+    let error = client.execute(&CaptureOrder::new(&order.id)).await.unwrap_err();
+    assert_eq!(error.issue(), Some("ORDER_NOT_APPROVED"), "{error}");
     Ok(())
 }
 
@@ -73,11 +85,13 @@ async fn subscription() -> Result<()> {
 #[ignore = "needs sandbox credentials"]
 async fn webhook() -> Result<()> {
     let client = client();
-    let url = format!("https://example.com/paypal-rs/{}", std::process::id());
+    let url = format!("https://example.com/{}", unique("webhook"));
     let payload = WebhookPayload::new(url, ["PAYMENT.CAPTURE.COMPLETED"]);
     let webhook = client.execute(&CreateWebhook::new(payload)).await?;
     let listed = client.execute(&ListWebhooks::new()).await?;
+    let forged = forged_event(&client, &webhook.id).await;
     client.execute(&DeleteWebhook::new(&webhook.id)).await?;
+    assert!(matches!(forged, Err(WebhookError::InvalidSignature)), "{forged:?}");
     assert!(listed.webhooks.iter().any(|other| other.id == webhook.id));
 
     assert!(!client.execute(&ListEventTypes::new()).await?.event_types.is_empty());
@@ -111,5 +125,43 @@ async fn invoice() -> Result<()> {
     client.execute(&invoices::GetInvoice::new(&draft.id)).await?;
     client.execute(&invoices::ListInvoices::new()).await?;
     client.execute(&invoices::DeleteInvoice::new(&draft.id)).await?;
+    Ok(())
+}
+
+async fn forged_event(client: &Client, webhook_id: &str) -> std::result::Result<WebhookEvent, WebhookError> {
+    let mut headers = reqwest::header::HeaderMap::new();
+    for (name, value) in [
+        ("paypal-auth-algo", "SHA256withRSA"),
+        (
+            "paypal-cert-url",
+            "https://api.sandbox.paypal.com/v1/notifications/certs/CERT-360caa42-fca2a594-5a29e601",
+        ),
+        ("paypal-transmission-id", "69cd13f0-d67a-11e5-baa3-778b53f4ae55"),
+        ("paypal-transmission-sig", "Zm9yZ2Vk"),
+        ("paypal-transmission-time", "2024-01-02T03:04:05Z"),
+    ] {
+        headers.insert(name, value.parse().unwrap());
+    }
+    let body = br#"{"id":"WH-1","event_type":"PAYMENT.CAPTURE.COMPLETED","resource_type":"capture","resource":{}}"#;
+    client.verify_webhook(webhook_id, &headers, body).await
+}
+
+#[tokio::test]
+#[ignore = "needs sandbox credentials"]
+async fn payout() -> Result<()> {
+    use paypal_rs::payouts::*;
+
+    let client = client();
+    let item = PayoutItemPayload::to_email("nobody@example.com", Money::usd("1.00"));
+    let header = SenderBatchHeader::new().sender_batch_id(unique("payout"));
+    let payout = client
+        .execute(&CreatePayout::new(PayoutPayload::new(header, [item])))
+        .await?;
+    let items = client
+        .fetch_all(&GetPayout::new(&payout.batch_header.payout_batch_id))
+        .await?;
+    for item in items {
+        client.execute(&GetPayoutItem::new(&item.payout_item_id)).await?;
+    }
     Ok(())
 }

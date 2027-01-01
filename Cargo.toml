@@ -1,12 +1,12 @@
 [package]
 name = "paypal-rs"
-version = "0.3.0"
+version = "0.3.1"
 authors = ["Edgar <git@edgarluque.com>"]
-description = "A library that wraps the paypal api asynchronously."
+description = "Async, strongly typed client for the PayPal REST API: orders, payments and invoices."
 repository = "https://github.com/edg-l/paypal-rs/"
 license = "MIT OR Apache-2.0"
-keywords = ["paypal", "paypal-api"]
-categories = ["api-bindings", "web-programming::http-client"]
+keywords = ["paypal", "payments", "checkout", "invoice", "api-client"]
+categories = ["api-bindings", "finance", "asynchronous"]
 documentation = "https://docs.rs/paypal-rs"
 readme = "README.md"
 edition = "2021"

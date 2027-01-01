@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- New description, keywords and categories on crates.io. The code is the same as in 0.3.0.
+
 ## 0.3.0
 
 ### Added

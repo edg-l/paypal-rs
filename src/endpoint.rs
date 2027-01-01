@@ -49,6 +49,36 @@ pub trait PagedEndpoint: Endpoint + Clone {
     fn into_items(response: Self::Response) -> (Vec<Self::Item>, Option<i64>);
 }
 
+/// Returns an id as one segment of a [relative path](Endpoint::relative_path), with every special character escaped.
+///
+/// An id often comes from the browser of the buyer. Without this, one such as `../../v1/other` or `id?` would send the
+/// request to a different endpoint.
+///
+/// ```
+/// use paypal_rs::endpoint::path_segment;
+///
+/// assert_eq!(path_segment("5O190127TN364715T"), "5O190127TN364715T");
+/// assert_eq!(path_segment("../x?"), "..%2Fx%3F");
+/// ```
+pub fn path_segment(id: &str) -> String {
+    // A url parser removes the segments `.` and `..` even if their dots are escaped. Escaping the percent sign too
+    // leaves them in place, as an id that does not exist.
+    if matches!(id, "." | "..") {
+        return id.replace('.', "%252E");
+    }
+
+    let mut segment = String::with_capacity(id.len());
+    for byte in id.bytes() {
+        // The unreserved characters of RFC 3986, section 2.3.
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            segment.push(char::from(byte));
+        } else {
+            segment.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    segment
+}
+
 /// Defines a type and its [Endpoint] implementation from the method, the path and the response.
 ///
 /// Each `{}` of the path takes one of the `path` fields, in order. A `default_query` or `default_body` is not part of
@@ -130,7 +160,7 @@ macro_rules! endpoint {
             type Response = $response;
 
             fn relative_path(&self) -> std::borrow::Cow<'_, str> {
-                format!($path $(, self.$id)*).into()
+                format!($path $(, $crate::endpoint::path_segment(&self.$id))*).into()
             }
 
             fn method(&self) -> reqwest::Method {

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     data::{common::*, invoice::*, orders::InvoiceNumber},
-    endpoint::{endpoint, paged, Endpoint},
+    endpoint::{endpoint, paged, path_segment, Endpoint},
     payload::payload,
 };
 
@@ -94,7 +94,7 @@ impl Endpoint for UpdateInvoice {
     type Response = Invoice;
 
     fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}", self.invoice.id))
+        Cow::Owned(format!("/v2/invoicing/invoices/{}", path_segment(&self.invoice.id)))
     }
 
     fn method(&self) -> reqwest::Method {

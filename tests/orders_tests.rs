@@ -82,3 +82,27 @@ fn paypal_checkout_json() {
         })
     );
 }
+
+/// The id of an order reaches the server through the browser of the buyer, who can change it.
+#[test]
+fn an_id_cannot_change_the_endpoint() {
+    for id in [
+        "../../../v1/payments/payouts",
+        "..",
+        ".",
+        "%2e%2e",
+        "..\\..",
+        "x/../../y",
+        "x?a=b",
+        "x#y",
+        "a b\n\u{e9}",
+    ] {
+        let url = PaypalEnv::Sandbox.make_url(&CaptureOrder::new(id).relative_path());
+        let url = reqwest::Url::parse(&url).unwrap();
+        let segments: Vec<_> = url.path_segments().unwrap().collect();
+        assert_eq!(segments.len(), 5, "{id:?} became {url}");
+        assert_eq!(segments[..3], ["v2", "checkout", "orders"], "{id:?} became {url}");
+        assert_eq!(segments[4], "capture", "{id:?} became {url}");
+        assert_eq!((url.query(), url.fragment()), (None, None), "{id:?} became {url}");
+    }
+}

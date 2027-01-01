@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.1
+
+### Security
+
+- Ids are escaped in the url of a request. Before, an id that came from a user, such as the order id in the address a buyer
+  returns to, could contain `../` or `?` and send the request to a different endpoint of PayPal, with your credentials.
+  Every earlier version is affected.
+
+### Added
+
+- `endpoint::path_segment`, to escape ids in endpoints of your own.
+
 ## 0.5.0
 
 ### Added

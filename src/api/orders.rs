@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use crate::{
     data::orders::{Order, OrderPayload, PatchOperation},
-    endpoint::Endpoint,
+    endpoint::{endpoint, Endpoint},
 };
 
 /// Creates an order.
@@ -186,41 +186,11 @@ impl Endpoint for AuthorizeOrder {
     }
 }
 
-/// Updates an order with a `CREATED` or `APPROVED` status. You cannot update an order with the `COMPLETED` status.
-#[derive(Debug, Clone)]
-pub struct UpdateOrder {
-    /// The order id.
-    pub order_id: String,
-    /// The changes to make.
-    pub operations: Vec<PatchOperation>,
-}
-
-impl UpdateOrder {
-    /// New constructor.
-    pub fn new(order_id: impl ToString, operations: Vec<PatchOperation>) -> Self {
-        Self {
-            order_id: order_id.to_string(),
-            operations,
-        }
-    }
-}
-
-impl Endpoint for UpdateOrder {
-    type Query = ();
-
-    type Body = Vec<PatchOperation>;
-
-    type Response = ();
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/checkout/orders/{}", self.order_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::PATCH
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.operations.clone())
+endpoint! {
+    /// Updates an order with a `CREATED` or `APPROVED` status. You cannot update an order with the `COMPLETED` status.
+    PATCH "/v2/checkout/orders/{}" => (),
+    UpdateOrder {
+        path order_id: "The order id.",
+        body operations: Vec<PatchOperation>,
     }
 }

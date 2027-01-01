@@ -1,12 +1,14 @@
 //! Errors created by this crate.
 use crate::data::common::LinkDescription;
 use serde::{Deserialize, Serialize};
+use serde_with::skip_serializing_none;
 use std::collections::HashMap;
 use std::error::Error;
 use std::fmt;
 
 /// A paypal api response error.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct PaypalError {
     /// The error name. Empty on Identity errors, which set `error` instead.
@@ -50,6 +52,8 @@ pub enum ResponseError {
         /// The response body.
         body: String,
     },
+    /// A value of [HeaderParams](crate::HeaderParams) has a character that a header cannot contain, such as a line break.
+    InvalidHeader(reqwest::header::InvalidHeaderValue),
 }
 
 impl fmt::Display for ResponseError {
@@ -57,6 +61,7 @@ impl fmt::Display for ResponseError {
         match self {
             ResponseError::ApiError(e) => write!(f, "{}", e),
             ResponseError::HttpError(e) => write!(f, "{}", e),
+            ResponseError::InvalidHeader(e) => write!(f, "invalid header parameter: {}", e),
             ResponseError::DecodeError(e) => write!(f, "could not decode the response: {}", e),
             ResponseError::UnexpectedResponse { status, body } => {
                 write!(f, "unexpected response with status {}: {}", status, body)
@@ -72,6 +77,7 @@ impl Error for ResponseError {
             ResponseError::HttpError(e) => Some(e),
             ResponseError::DecodeError(e) => Some(e),
             ResponseError::UnexpectedResponse { .. } => None,
+            ResponseError::InvalidHeader(e) => Some(e),
         }
     }
 }
@@ -87,6 +93,55 @@ impl From<PaypalError> for ResponseError {
 impl From<reqwest::Error> for ResponseError {
     fn from(e: reqwest::Error) -> Self {
         ResponseError::HttpError(e)
+    }
+}
+
+// Implemented so we can use ? directly on it.
+impl From<reqwest::header::InvalidHeaderValue> for ResponseError {
+    fn from(e: reqwest::header::InvalidHeaderValue) -> Self {
+        ResponseError::InvalidHeader(e)
+    }
+}
+
+/// Why a request to a webhook was not accepted as an event of PayPal.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum WebhookError {
+    /// The request lacks a header that PayPal always sends.
+    MissingHeader(&'static str),
+    /// The body is not an event.
+    InvalidBody(serde_json::Error),
+    /// PayPal did not send this event to this webhook.
+    InvalidSignature,
+    /// The signature could not be checked.
+    Request(ResponseError),
+}
+
+impl fmt::Display for WebhookError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            WebhookError::MissingHeader(name) => write!(f, "the header {} is missing", name),
+            WebhookError::InvalidBody(e) => write!(f, "the body is not an event: {}", e),
+            WebhookError::InvalidSignature => write!(f, "the signature is not valid"),
+            WebhookError::Request(e) => write!(f, "could not check the signature: {}", e),
+        }
+    }
+}
+
+impl Error for WebhookError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            WebhookError::InvalidBody(e) => Some(e),
+            WebhookError::Request(e) => Some(e),
+            WebhookError::MissingHeader(_) | WebhookError::InvalidSignature => None,
+        }
+    }
+}
+
+// Implemented so we can use ? directly on it.
+impl From<ResponseError> for WebhookError {
+    fn from(e: ResponseError) -> Self {
+        WebhookError::Request(e)
     }
 }
 

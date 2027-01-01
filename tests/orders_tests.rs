@@ -67,17 +67,17 @@ async fn test_create_order() -> color_eyre::Result<()> {
                                 .country_code("US")
                                 .build()?,
                         )
-                        .build()?,
-                )
-                .stored_credential(
-                    StoredCredentialBuilder::default()
-                        .payment_initiator("MERCHANT")
-                        .payment_type("RECURRING")
-                        .usage("SUBSEQUENT")
-                        .previous_network_transaction_reference(
-                            TransactionReferenceBuilder::default()
-                                .id("156GHJ654SFH543")
-                                .network("VISA")
+                        .stored_credential(
+                            StoredCredentialBuilder::default()
+                                .payment_initiator("MERCHANT")
+                                .payment_type("RECURRING")
+                                .usage("SUBSEQUENT")
+                                .previous_network_transaction_reference(
+                                    TransactionReferenceBuilder::default()
+                                        .id("156GHJ654SFH543")
+                                        .network("VISA")
+                                        .build()?,
+                                )
                                 .build()?,
                         )
                         .build()?,

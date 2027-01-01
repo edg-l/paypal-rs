@@ -1,7 +1,9 @@
 //! Paypal object definitions used by the orders api.
 
 use super::common::*;
+pub use super::common::{PatchOp, PatchOperation};
 use super::payment::{Authorization, Capture, Refund};
+pub use super::payment_source::*;
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
@@ -24,13 +26,15 @@ pub enum Intent {
 /// Represents a payer name.
 ///
 /// <https://developer.paypal.com/docs/api/orders/v2/#definition-payer.name>
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Builder)]
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Eq, PartialEq, Clone, Builder)]
+#[builder(setter(strip_option, into), default)]
 pub struct PayerName {
     /// When the party is a person, the party's given, or first, name.
-    pub given_name: String,
+    pub given_name: Option<String>,
     /// When the party is a person, the party's surname or family name. Also known as the last name.
     /// Required when the party is a person. Use also to store multiple surnames including the matronymic, or mother's, surname.
-    pub surname: String,
+    pub surname: Option<String>,
 }
 
 /// The phone number, in its canonical international E.164 numbering plan format.
@@ -236,10 +240,11 @@ pub enum ItemCategoryType {
 
 /// The name of the person to whom to ship the items.
 #[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone)]
+#[derive(Debug, Default, Serialize, Deserialize, Eq, PartialEq, Clone, Builder)]
+#[builder(setter(strip_option, into), default)]
 pub struct ShippingDetailName {
     /// The name of the person to whom to ship the items. Supports only the full_name property.
-    pub full_name: String,
+    pub full_name: Option<String>,
 }
 
 /// The name and address of the person to whom to ship the items.
@@ -251,6 +256,9 @@ pub struct ShippingDetail {
     pub name: Option<ShippingDetailName>,
     /// The address of the person to whom to ship the items.
     pub address: Option<Address>,
+    /// How the items reach the buyer.
+    #[serde(rename = "type")]
+    pub shipping_type: Option<ShippingType>,
 }
 
 /// Represents an item.
@@ -273,6 +281,10 @@ pub struct Item {
     pub sku: Option<String>,
     /// The item category type
     pub category: Option<ItemCategoryType>,
+    /// The page of the item. Visible to the buyer.
+    pub url: Option<String>,
+    /// The image of the item. Visible to the buyer.
+    pub image_url: Option<String>,
 }
 
 /// The comprehensive history of payments for the purchase unit.
@@ -363,6 +375,8 @@ pub enum LandingPage {
     /// depending on their previous interaction with PayPal.
     #[default]
     NoPreference,
+    /// The page for paying without a PayPal account. Only for [PaypalExperienceContext].
+    GuestCheckout,
 }
 
 /// The shipping preference
@@ -417,6 +431,8 @@ pub struct PaymentMethod {
 }
 
 /// Customize the payer experience during the approval process for the payment with PayPal.
+///
+/// PayPal has deprecated this in favor of [PaypalExperienceContext], which is part of the payment source.
 #[skip_serializing_none]
 #[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
 #[builder(setter(strip_option, into), default)]
@@ -441,62 +457,6 @@ pub struct ApplicationContext {
     pub cancel_url: Option<String>,
 }
 
-/// A card used in payment sources.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(into))]
-pub struct PaymentCard {
-    /// The card number.
-    pub number: String,
-    /// The expiry date.
-    pub expiry: String,
-    /// The card owner name.
-    pub name: String,
-    /// The billing address.
-    pub billing_address: Address,
-}
-
-/// A transaction reference.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(into))]
-pub struct TransactionReference {
-    /// The transaction id.
-    pub id: String,
-    /// The transaction network, e.g "VISA"
-    pub network: String,
-}
-
-/// A stored credential.
-#[skip_serializing_none]
-#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(into))]
-pub struct StoredCredential {
-    /// The payment initiator, e.g "MERCHANT"
-    pub payment_initiator: String,
-    /// The payment type, e.g "RECURRING"
-    pub payment_type: String,
-    /// The stored credential usage, e.g: SUBSEQUENT
-    pub usage: String,
-    /// The billing address.
-    pub previous_network_transaction_reference: TransactionReference,
-}
-
-/// A order payload to be used when creating an order.
-// TODO: this only appears in the example body, not documented.
-// https://developer.paypal.com/docs/api/orders/v2/#orders_create
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-#[builder(setter(strip_option))]
-pub struct OrderPaymentSource {
-    /// The card used in the payment.
-    pub card: PaymentCard,
-    /// A stored credential.
-    // TODO: figure out what is this.
-    #[builder(default)]
-    pub stored_credential: Option<StoredCredential>,
-}
-
 /// A order payload to be used when creating an order.
 #[skip_serializing_none]
 #[derive(Debug, Serialize, Deserialize, Clone, Builder)]
@@ -518,130 +478,6 @@ pub struct OrderPayload {
     pub payment_source: Option<OrderPaymentSource>,
 }
 
-/// The card brand or network.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[non_exhaustive]
-pub enum CardBrand {
-    /// Visa card.
-    Visa,
-    /// Mastecard card.
-    Mastercard,
-    /// Discover card.
-    Discover,
-    /// American Express card.
-    Amex,
-    /// Solo debit card.
-    Solo,
-    /// Japan Credit Bureau card.
-    #[serde(rename = "JCB")]
-    JCB,
-    /// Military Star card.
-    Star,
-    /// Delta Airlines card.
-    Delta,
-    /// Switch credit card.
-    Switch,
-    /// Maestro credit card.
-    Maestro,
-    /// Carte Bancaire (CB) credit card.
-    CbNationale,
-    /// Configoga credit card.
-    Configoga,
-    /// Confidis credit card.
-    Confidis,
-    /// Visa Electron credit card.
-    Electron,
-    /// Cetelem credit card.
-    Cetelem,
-    /// China union pay credit card.
-    ChinaUnionPay,
-    /// Diners Club card.
-    Diners,
-    /// Elo card.
-    Elo,
-    /// Hiper card.
-    Hiper,
-    /// Hipercard card.
-    Hipercard,
-    /// RuPay card.
-    Rupay,
-    /// GE Capital card.
-    Ge,
-    /// Synchrony card.
-    Synchrony,
-    /// EFTPOS card.
-    Eftpos,
-    /// Carte Bancaire card.
-    CarteBancaire,
-    /// Star Access card.
-    StarAccess,
-    /// Pulse card.
-    Pulse,
-    /// NYCE card.
-    Nyce,
-    /// Accel card.
-    Accel,
-    /// A card brand that this crate does not know.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Copy)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-#[allow(missing_docs)]
-pub enum CardType {
-    Credit,
-    Debit,
-    Prepaid,
-    Store,
-    #[serde(other)]
-    Unknown,
-}
-
-/// The payment card to use to fund a payment.
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct CardResponse {
-    /// The last digits of the payment card.
-    pub last_digits: Option<String>,
-    /// The card brand or network.
-    pub brand: Option<CardBrand>,
-    /// The payment card type.
-    #[serde(rename = "type")]
-    pub card_type: Option<CardType>,
-}
-
-/// The customer's wallet used to fund the transaction.
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct WalletResponse {
-    /// Apple Pay Wallet response information.
-    pub apple_pay: CardResponse,
-}
-
-/// The paypal account used to fund the transaction.
-#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
-pub struct PaypalPaymentSourceResponse {
-    /// The name of the payer.
-    pub name: Option<PayerName>,
-    /// The email address of the payer.
-    pub email_address: Option<String>,
-    /// The account id of the payer.
-    pub account_id: Option<String>,
-}
-
-/// The payment source used to fund the payment.
-#[derive(Debug, Serialize, Deserialize, Builder, Default, Clone)]
-#[builder(setter(strip_option), default)]
-pub struct PaymentSourceResponse {
-    /// The payment card to use to fund a payment. Card can be a credit or debit card
-    pub card: Option<CardResponse>,
-    /// The customer's wallet used to fund the transaction.
-    pub wallet: Option<WalletResponse>,
-
-    /// The paypal account used to fund the transaction.
-    pub paypal: Option<PaypalPaymentSourceResponse>,
-}
-
 /// The status of an order.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone, Copy)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -660,6 +496,9 @@ pub enum OrderStatus {
     Completed,
     /// The payer has to act, such as by approving the payment. See [Order::approval_url].
     PayerActionRequired,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// An order represents a payment between two or more parties.
@@ -692,10 +531,7 @@ pub struct Order {
 impl Order {
     /// Returns the page where the buyer approves the payment, if the order still needs that.
     pub fn approval_url(&self) -> Option<&str> {
-        self.links
-            .iter()
-            .find(|link| matches!(link.rel.as_deref(), Some("approve" | "payer-action")))
-            .map(|link| link.href.as_str())
+        approval_url(&self.links)
     }
 
     /// Returns the captured payments of every purchase unit. Their ids are what a refund needs.
@@ -723,26 +559,20 @@ pub struct InvoiceNumber {
     pub invoice_number: String,
 }
 
-/// The kind of change a [PatchOperation] makes.
+/// How the items reach the buyer.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
-#[serde(rename_all = "lowercase")]
-pub enum PatchOp {
-    /// Adds a value, or replaces it if it already exists.
-    Add,
-    /// Replaces an existing value.
-    Replace,
-    /// Removes a value.
-    Remove,
-}
-
-/// A change to an order, as a [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operation.
-#[skip_serializing_none]
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
-pub struct PatchOperation {
-    /// The kind of change.
-    pub op: PatchOp,
-    /// The path of the attribute to change, such as `/purchase_units/@reference_id=='default'/amount`.
-    pub path: String,
-    /// The new value. Not used by [PatchOp::Remove].
-    pub value: Option<serde_json::Value>,
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
+pub enum ShippingType {
+    /// The items are shipped to the address.
+    Shipping,
+    /// The buyer picks the items up from the payee.
+    PickupInPerson,
+    /// The buyer picks the items up in a store.
+    PickupInStore,
+    /// The buyer picks the items up from a person.
+    PickupFromPerson,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }

@@ -5,34 +5,34 @@ use paypal_rs::{endpoint::Endpoint, Client, PaypalEnv, Query};
 use serde::Deserialize;
 use std::borrow::Cow;
 
-/// Lists the products of the catalog.
+/// Lists the disputes of the account.
 ///
-/// <https://developer.paypal.com/docs/api/catalog-products/v1/#products_list>
-struct ListProducts {
+/// <https://developer.paypal.com/docs/api/customer-disputes/v1/#disputes_list>
+struct ListDisputes {
     query: Query,
 }
 
 #[derive(Debug, Deserialize)]
-struct ProductList {
+struct DisputeList {
     #[serde(default)]
-    products: Vec<Product>,
+    items: Vec<Dispute>,
 }
 
 #[derive(Debug, Deserialize)]
-struct Product {
-    id: String,
-    name: String,
+struct Dispute {
+    dispute_id: String,
+    status: String,
 }
 
-impl Endpoint for ListProducts {
+impl Endpoint for ListDisputes {
     type Query = Query;
 
     type Body = ();
 
-    type Response = ProductList;
+    type Response = DisputeList;
 
     fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Borrowed("/v1/catalogs/products")
+        Cow::Borrowed("/v1/customer/disputes")
     }
 
     fn method(&self) -> reqwest::Method {
@@ -57,8 +57,8 @@ async fn main() -> Result<()> {
         page_size: Some(10),
         ..Default::default()
     };
-    for product in client.execute(&ListProducts { query }).await?.products {
-        println!("{}: {}", product.id, product.name);
+    for dispute in client.execute(&ListDisputes { query }).await?.items {
+        println!("{}: {}", dispute.dispute_id, dispute.status);
     }
 
     Ok(())

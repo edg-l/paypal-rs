@@ -245,11 +245,15 @@ pub enum AuthorizationStatusDetailsReason {
     PendingReview,
     /// The risk fraud filters declined the payment.
     DeclinedByRiskFraudFilters,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Indicates whether the transaction is eligible for seller protection.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum SellerProtectionStatus {
     /// Your PayPal balance remains intact if the customer claims that they did not receive an item or the account holder claims that they did not authorize the payment.
     Eligible,
@@ -257,16 +261,23 @@ pub enum SellerProtectionStatus {
     PartiallyEligible,
     /// This transaction is not eligible for seller protection.
     NotEligible,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// The condition that is covered for the transaction.
 #[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum DisputeCategory {
     /// The payer paid for an item that they did not receive.
     ItemNotReceived,
     /// The payer did not authorize the payment.
     UnauthorizedTransaction,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// The level of protection offered as defined by PayPal Seller Protection for Merchants.
@@ -277,4 +288,72 @@ pub struct SellerProtection {
     /// An array of conditions that are covered for the transaction.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dispute_categories: Vec<DisputeCategory>,
+}
+
+/// The kind of change a [PatchOperation] makes.
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum PatchOp {
+    /// Adds a value, or replaces it if it already exists.
+    Add,
+    /// Replaces an existing value.
+    Replace,
+    /// Removes a value.
+    Remove,
+}
+
+/// A change to a resource, as a [JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) operation.
+#[skip_serializing_none]
+#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct PatchOperation {
+    /// The kind of change.
+    pub op: PatchOp,
+    /// The path of the attribute to change, such as `/purchase_units/@reference_id=='default'/amount`.
+    pub path: String,
+    /// The new value. Not used by [PatchOp::Remove].
+    pub value: Option<serde_json::Value>,
+}
+
+impl PatchOperation {
+    /// Creates an operation that replaces the value at the path.
+    pub fn replace(path: impl ToString, value: impl Into<serde_json::Value>) -> Self {
+        Self {
+            op: PatchOp::Replace,
+            path: path.to_string(),
+            value: Some(value.into()),
+        }
+    }
+}
+
+/// Selects a page of a list.
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Clone, Builder)]
+#[builder(setter(strip_option, into), default)]
+pub struct PageQuery {
+    /// The number of items on a page.
+    pub page_size: Option<u32>,
+    /// The number of the page, starting at 1.
+    pub page: Option<u32>,
+    /// Whether to return the total number of items and pages.
+    pub total_required: Option<bool>,
+}
+
+/// A phone number with its country.
+#[skip_serializing_none]
+#[derive(Debug, Serialize, Deserialize, Clone, Builder)]
+#[builder(setter(strip_option, into))]
+pub struct InternationalPhone {
+    /// The country calling code, without a plus sign.
+    #[builder(default)]
+    pub country_code: Option<String>,
+    /// The national number.
+    pub national_number: String,
+}
+
+/// Returns the link where the buyer gives their approval.
+pub(crate) fn approval_url(links: &[LinkDescription]) -> Option<&str> {
+    links
+        .iter()
+        .find(|link| matches!(link.rel.as_deref(), Some("approve" | "payer-action")))
+        .map(|link| link.href.as_str())
 }

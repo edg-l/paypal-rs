@@ -28,6 +28,9 @@ pub enum AuthorizationStatus {
     Voided,
     /// The created authorization is in pending state.
     Pending,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// An authorized payment.
@@ -50,6 +53,10 @@ pub struct Authorization {
     pub seller_protection: Option<SellerProtection>,
     /// The date and time when the authorized payment expires.
     pub expiration_time: Option<chrono::DateTime<chrono::Utc>>,
+    /// The ids of the order, authorization and capture that belong to this payment.
+    pub supplementary_data: Option<SupplementaryData>,
+    /// The answer of the card issuer. Only for cards.
+    pub processor_response: Option<ProcessorResponse>,
     /// An array of related HATEOAS links.
     #[serde(default)]
     pub links: Vec<LinkDescription>,
@@ -76,6 +83,9 @@ pub enum CaptureStatus {
     Refunded,
     /// There was an error while capturing the payment.
     Failed,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Capture status reason.
@@ -111,6 +121,9 @@ pub enum CaptureStatusDetailsReason {
     VerificationRequired,
     /// The risk fraud filters declined the payment.
     DeclinedByRiskFraudFilters,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Details about the captured payment status.
@@ -133,6 +146,9 @@ pub enum RefundStatus {
     Pending,
     /// The funds for this transaction were debited to the customer's account.
     Completed,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Refund status reason.
@@ -142,6 +158,9 @@ pub enum RefundStatus {
 pub enum RefundStatusDetailsReason {
     /// The customer's account is funded through an eCheck, which has not yet cleared.
     Echeck,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Details about the status of the refund.
@@ -243,6 +262,10 @@ pub struct Capture {
     pub seller_receivable_breakdown: Option<SellerReceivableBreakdown>,
     /// The funds that are held on behalf of the merchant.
     pub disbursement_mode: Option<DisbursementMode>,
+    /// The ids of the order, authorization and capture that belong to this payment.
+    pub supplementary_data: Option<SupplementaryData>,
+    /// The answer of the card issuer. Only for cards.
+    pub processor_response: Option<ProcessorResponse>,
     /// An array of related HATEOAS links.
     #[serde(default)]
     pub links: Vec<LinkDescription>,
@@ -324,4 +347,40 @@ pub struct RefundPayload {
 pub struct ReauthorizePayload {
     /// The amount to reauthorize.
     pub amount: Option<Money>,
+}
+
+/// More details about a payment.
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct SupplementaryData {
+    /// The ids of the resources that belong to the payment.
+    pub related_ids: Option<RelatedIds>,
+}
+
+/// The ids of the resources that belong to a payment.
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct RelatedIds {
+    /// The id of the order. Tells which order a webhook event about a capture is for.
+    pub order_id: Option<String>,
+    /// The id of the authorized payment.
+    pub authorization_id: Option<String>,
+    /// The id of the captured payment.
+    pub capture_id: Option<String>,
+}
+
+/// The answer of a card issuer to a payment.
+///
+/// <https://developer.paypal.com/api/rest/sandbox/card-testing/>
+#[skip_serializing_none]
+#[derive(Debug, Default, Serialize, Deserialize, Eq, PartialEq, Clone)]
+pub struct ProcessorResponse {
+    /// The result, such as `0000` for an approved and `5120` for a declined payment.
+    pub response_code: Option<String>,
+    /// The result of the address check.
+    pub avs_code: Option<String>,
+    /// The result of the security code check.
+    pub cvv_code: Option<String>,
+    /// Whether and how to try a declined payment again.
+    pub payment_advice_code: Option<String>,
 }

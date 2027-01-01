@@ -81,7 +81,14 @@ pub struct HeaderParams {
 mod tests {
     use crate::countries::Country;
     use crate::data::common::Currency;
+    use crate::{Client, PaypalEnv};
     use std::str::FromStr;
+
+    #[test]
+    fn debug_output_hides_the_secret() {
+        let client = Client::new("id".to_string(), "hunter2".to_string(), PaypalEnv::Sandbox);
+        assert!(!format!("{client:?}").contains("hunter2"));
+    }
 
     #[test]
     fn test_currency() {

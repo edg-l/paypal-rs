@@ -20,7 +20,7 @@ use crate::{
         },
         orders::InvoiceNumber,
     },
-    endpoint::Endpoint,
+    endpoint::{endpoint, Endpoint},
     Query,
 };
 
@@ -331,199 +331,51 @@ impl Endpoint for SendInvoice {
     }
 }
 
-/// Sends a reminder to the payer about an invoice, by ID.
-#[derive(Debug, Clone)]
-pub struct RemindInvoice {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The payload.
-    pub payload: SendInvoicePayload,
-}
-
-impl RemindInvoice {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, payload: SendInvoicePayload) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            payload,
-        }
+endpoint! {
+    /// Sends a reminder to the payer about an invoice, by ID.
+    POST "/v2/invoicing/invoices/{}/remind" => (),
+    RemindInvoice {
+        path invoice_id: "The invoice id.",
+        body payload: SendInvoicePayload,
     }
 }
 
-impl Endpoint for RemindInvoice {
-    type Query = ();
-
-    type Body = SendInvoicePayload;
-
-    type Response = ();
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}/remind", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.payload.clone())
+endpoint! {
+    /// Records a payment for the invoice.
+    ///
+    /// If no payment is due, the invoice is marked as PAID. Otherwise, the invoice is marked as PARTIALLY PAID.
+    POST "/v2/invoicing/invoices/{}/payments" => PaymentReference,
+    RecordInvoicePayment {
+        path invoice_id: "The invoice id.",
+        body payload: PaymentDetail,
     }
 }
 
-/// Records a payment for the invoice.
-///
-/// If no payment is due, the invoice is marked as PAID. Otherwise, the invoice is marked as PARTIALLY PAID.
-#[derive(Debug, Clone)]
-pub struct RecordInvoicePayment {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The payload.
-    pub payload: PaymentDetail,
-}
-
-impl RecordInvoicePayment {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, payload: PaymentDetail) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            payload,
-        }
+endpoint! {
+    /// Deletes an external payment that was recorded for an invoice.
+    DELETE "/v2/invoicing/invoices/{}/payments/{}" => (),
+    DeleteInvoicePayment {
+        path invoice_id: "The invoice id.",
+        path transaction_id: "The id of the payment or refund that was recorded.",
     }
 }
 
-impl Endpoint for RecordInvoicePayment {
-    type Query = ();
-
-    type Body = PaymentDetail;
-
-    type Response = PaymentReference;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}/payments", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.payload.clone())
+endpoint! {
+    /// Records a refund for the invoice.
+    ///
+    /// If all payments are refunded, the invoice is marked as REFUNDED. Otherwise, the invoice is marked as PARTIALLY REFUNDED.
+    POST "/v2/invoicing/invoices/{}/refunds" => RefundReference,
+    RecordInvoiceRefund {
+        path invoice_id: "The invoice id.",
+        body payload: RefundDetail,
     }
 }
 
-/// Deletes an external payment that was recorded for an invoice.
-#[derive(Debug, Clone)]
-pub struct DeleteInvoicePayment {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The id of the payment or refund that was recorded.
-    pub transaction_id: String,
-}
-
-impl DeleteInvoicePayment {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, transaction_id: impl ToString) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            transaction_id: transaction_id.to_string(),
-        }
-    }
-}
-
-impl Endpoint for DeleteInvoicePayment {
-    type Query = ();
-
-    type Body = ();
-
-    type Response = ();
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!(
-            "/v2/invoicing/invoices/{}/payments/{}",
-            self.invoice_id, self.transaction_id
-        ))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::DELETE
-    }
-}
-
-/// Records a refund for the invoice.
-///
-/// If all payments are refunded, the invoice is marked as REFUNDED. Otherwise, the invoice is marked as PARTIALLY REFUNDED.
-#[derive(Debug, Clone)]
-pub struct RecordInvoiceRefund {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The payload.
-    pub payload: RefundDetail,
-}
-
-impl RecordInvoiceRefund {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, payload: RefundDetail) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            payload,
-        }
-    }
-}
-
-impl Endpoint for RecordInvoiceRefund {
-    type Query = ();
-
-    type Body = RefundDetail;
-
-    type Response = RefundReference;
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!("/v2/invoicing/invoices/{}/refunds", self.invoice_id))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::POST
-    }
-
-    fn body(&self) -> Option<Self::Body> {
-        Some(self.payload.clone())
-    }
-}
-
-/// Deletes an external refund that was recorded for an invoice.
-#[derive(Debug, Clone)]
-pub struct DeleteInvoiceRefund {
-    /// The invoice id.
-    pub invoice_id: String,
-    /// The id of the payment or refund that was recorded.
-    pub transaction_id: String,
-}
-
-impl DeleteInvoiceRefund {
-    /// New constructor.
-    pub fn new(invoice_id: impl ToString, transaction_id: impl ToString) -> Self {
-        Self {
-            invoice_id: invoice_id.to_string(),
-            transaction_id: transaction_id.to_string(),
-        }
-    }
-}
-
-impl Endpoint for DeleteInvoiceRefund {
-    type Query = ();
-
-    type Body = ();
-
-    type Response = ();
-
-    fn relative_path(&self) -> Cow<'_, str> {
-        Cow::Owned(format!(
-            "/v2/invoicing/invoices/{}/refunds/{}",
-            self.invoice_id, self.transaction_id
-        ))
-    }
-
-    fn method(&self) -> reqwest::Method {
-        reqwest::Method::DELETE
+endpoint! {
+    /// Deletes an external refund that was recorded for an invoice.
+    DELETE "/v2/invoicing/invoices/{}/refunds/{}" => (),
+    DeleteInvoiceRefund {
+        path invoice_id: "The invoice id.",
+        path transaction_id: "The id of the payment or refund that was recorded.",
     }
 }

@@ -12,9 +12,17 @@ async fn main() -> Result<()> {
     let secret = std::env::var("PAYPAL_SECRET")?;
     let client = Client::new(clientid, secret, PaypalEnv::Sandbox);
 
+    let context = PaypalExperienceContextBuilder::default()
+        .brand_name("Mug shop")
+        .return_url("https://example.com/return")
+        .cancel_url("https://example.com/cancel")
+        .user_action(UserAction::PayNow)
+        .build()?;
+    let wallet = PaypalWalletBuilder::default().experience_context(context).build()?;
     let payload = OrderPayloadBuilder::default()
         .intent(Intent::Capture)
         .purchase_units(vec![PurchaseUnit::new(Amount::eur("10.00"))])
+        .payment_source(OrderPaymentSourceBuilder::default().paypal(wallet).build()?)
         .build()?;
     let order = client.execute(&CreateOrder::new(payload)).await?;
 

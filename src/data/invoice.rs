@@ -551,6 +551,9 @@ pub enum Status {
     RefundedExternal,
     /// The invoice was shared with the payer as a link.
     Shared,
+    /// A value that this crate does not know.
+    #[serde(other)]
+    Unknown,
 }
 
 /// An invoice payload

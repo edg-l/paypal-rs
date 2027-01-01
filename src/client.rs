@@ -38,7 +38,7 @@ const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 /// An access token and the moment from which it is no longer used.
 #[derive(Debug)]
 struct CachedToken {
-    token: AccessToken,
+    token: Secret<AccessToken>,
     renew_at: Instant,
 }
 
@@ -54,15 +54,15 @@ pub struct Client {
     /// Whether you are or not in a sandbox enviroment.
     pub env: PaypalEnv,
     client_id: String,
-    secret: Secret,
+    secret: Secret<String>,
     token: Arc<Mutex<Option<CachedToken>>>,
 }
 
-/// A client secret, which is left out of debug output.
+/// A value that is left out of debug output.
 #[derive(Clone)]
-struct Secret(String);
+struct Secret<T>(T);
 
-impl std::fmt::Debug for Secret {
+impl<T> std::fmt::Debug for Secret<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("[redacted]")
     }
@@ -127,35 +127,32 @@ impl Client {
     ) -> Result<reqwest::RequestBuilder, ResponseError> {
         let mut headers = HeaderMap::new();
 
-        headers.append(header::ACCEPT, "application/json".parse().unwrap());
+        headers.append(header::ACCEPT, "application/json".parse()?);
 
         let token = self.get_access_token().await?;
-        headers.append(
-            header::AUTHORIZATION,
-            format!("Bearer {}", token.access_token).parse().unwrap(),
-        );
+        headers.append(header::AUTHORIZATION, format!("Bearer {}", token.access_token).parse()?);
 
         if let Some(merchant_payer_id) = header_params.merchant_payer_id {
             let assertion = auth_assertion(&self.client_id, &merchant_payer_id);
-            headers.append("PayPal-Auth-Assertion", assertion.parse().unwrap());
+            headers.append("PayPal-Auth-Assertion", assertion.parse()?);
         }
 
         if let Some(client_metadata_id) = header_params.client_metadata_id {
-            headers.append("PayPal-Client-Metadata-Id", client_metadata_id.parse().unwrap());
+            headers.append("PayPal-Client-Metadata-Id", client_metadata_id.parse()?);
         }
 
         if let Some(partner_attribution_id) = header_params.partner_attribution_id {
-            headers.append("PayPal-Partner-Attribution-Id", partner_attribution_id.parse().unwrap());
+            headers.append("PayPal-Partner-Attribution-Id", partner_attribution_id.parse()?);
         }
 
         if let Some(request_id) = header_params.request_id {
-            headers.append("PayPal-Request-Id", request_id.parse().unwrap());
+            headers.append("PayPal-Request-Id", request_id.parse()?);
         }
 
-        headers.append("Prefer", "return=representation".parse().unwrap());
+        headers.append("Prefer", "return=representation".parse()?);
 
         let content_type = header_params.content_type.as_deref().unwrap_or("application/json");
-        headers.append(header::CONTENT_TYPE, content_type.parse().unwrap());
+        headers.append(header::CONTENT_TYPE, content_type.parse()?);
 
         Ok(builder.headers(headers))
     }
@@ -168,7 +165,7 @@ impl Client {
         // The lock is held during the login so that concurrent requests wait for it instead of each making their own.
         let mut cached = self.token.lock().await;
         if let Some(cached) = cached.as_ref().filter(|cached| Instant::now() < cached.renew_at) {
-            return Ok(cached.token.clone());
+            return Ok(cached.token.0.clone());
         }
 
         let res = self
@@ -183,7 +180,7 @@ impl Client {
 
         let token: AccessToken = decode(res).await?;
         *cached = Some(CachedToken {
-            token: token.clone(),
+            token: Secret(token.clone()),
             renew_at: Instant::now() + Duration::from_secs(token.expires_in).saturating_sub(EXPIRY_MARGIN),
         });
         Ok(token)

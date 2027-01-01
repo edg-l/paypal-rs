@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- Webhooks: `Client::verify_webhook` checks an event and `WebhookEvent::typed_resource` reads it. Endpoints to manage
+  webhooks and events.
+- Subscriptions, with their plans and catalog products.
+- Saved payment methods: setup tokens, payment tokens, and saving a payment method during an order.
+- Payouts.
+- PayPal, Venmo, Apple Pay, Google Pay and local methods such as iDEAL as the payment source of an order.
+  `PaypalExperienceContext` replaces `ApplicationContext`, which PayPal has deprecated.
+- The order id of a capture, in `supplementary_data`, and the answer of the card issuer, in `processor_response`.
+- `url` and `image_url` of an order item, and `PatchOperation::replace`.
+
+### Changed
+
+- The fields of `OrderPaymentSource`, `PaymentCard`, `PayerName` and `ShippingDetailName` are `Option`.
+- `StoredCredential` belongs to `PaymentCard`, where PayPal expects it, and no longer to `OrderPaymentSource`.
+- `PaymentSourceResponse` has `apple_pay` instead of `wallet`.
+- Status enums have an `Unknown` variant. A new status of PayPal no longer makes the whole response unreadable.
+
+### Fixed
+
+- The debug output of a `Client` showed the access token.
+- An invalid character in `HeaderParams` caused a panic. It is now `ResponseError::InvalidHeader`.
+
 ## 0.3.1
 
 - New description, keywords and categories on crates.io. The code is the same as in 0.3.0.
